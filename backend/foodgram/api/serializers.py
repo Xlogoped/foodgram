@@ -58,21 +58,6 @@ class RegistrationSerializer(serializers.ModelSerializer):
         fields = ('id', 'username', 'first_name', 'last_name', 'email')
 
 
-class TokenSerializer(serializers.Serializer):
-    """
-    Сериализатор для получения JWT-токена через djoser.
-    """
-    username = serializers.RegexField(
-        regex=REGEX_FIELD_USERNAME,
-        max_length=MAX_LENGTH_USERNAME,
-        required=True
-    )
-    confirmation_code = serializers.CharField(
-        max_length=MAX_LENGTH_CODE,
-        required=True
-    )
-
-
 class CustomUserSerializer(serializers.ModelSerializer):
     """
     Сериализатор для модели пользователя.

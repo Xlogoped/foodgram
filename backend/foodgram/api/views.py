@@ -1,33 +1,34 @@
-from django.contrib.auth.tokens import default_token_generator
-from django.core.mail import send_mail
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.conf import settings
 from django.shortcuts import get_object_or_404
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import (AllowAny, IsAuthenticated,
                                         IsAuthenticatedOrReadOnly)
 from rest_framework.response import Response
 
-from rest_framework.decorators import action
-from rest_framework.response import Response
+from rest_framework.authtoken.models import Token
 from rest_framework.permissions import IsAuthenticated, AllowAny
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from .serializers import (
     RegistrationSerializer,
-    TokenSerializer,
     CustomUserSerializer,
     UserAvatarSerializer,
 )
 
 from recipes.models import (Subscription, CustomUser, Tag, Ingredient, Recipe,
                             Favorite, ShoppingList)
-from .serializers import (RegistrationSerializer, TokenSerializer,
+from .serializers import (RegistrationSerializer,
                           CustomUserSerializer, UserAvatarSerializer,
                           TagSerializer, IngredientSerializer,
                           RecipeSerializer, CreateRecipeSerializer,
                           FavoriteSerializer, ShoppingListSerializer)
+from .filters import RecipeFilter
+
+
+User = get_user_model()
 
 
 class UserViewSet(viewsets.ModelViewSet):
@@ -52,40 +53,29 @@ class UserViewSet(viewsets.ModelViewSet):
         """
         if self.action == 'create':
             return RegistrationSerializer
-        elif self.action == 'token':
-            return TokenSerializer
         elif self.action == 'partial_update' and 'avatar' in self.request.data:
             return UserAvatarSerializer
         return CustomUserSerializer
 
-    @action(detail=False, methods=['post'])
+    @action(detail=False, methods=['post'], url_path='token')
     def token(self, request):
         """
-        Получение JWT-токена.
+        Получение токена.
         """
-        serializer = self.get_serializer(data=request.data)
-        if serializer.is_valid():
-            validated_data = serializer.validated_data
-            username = validated_data['username']
-            confirmation_code = validated_data.get('confirmation_code')
-
-            if confirmation_code is None:
-                return Response(
-                    {"error": "confirmation_code is required"},
-                    status=status.HTTP_400_BAD_REQUEST)
-
-            user = CustomUser.objects.get(username=username)
-            refresh = RefreshToken.for_user(user)
-            return Response({
-                'refresh': str(refresh),
-                'access': str(refresh.access_token),
-            }, status=status.HTTP_200_OK)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        username = request.data.get('username')
+        password = request.data.get('password')
+        user = get_object_or_404(User, username=username)
+        if not user.check_password(password):
+            return Response({'error': 'Неверные учетные данные'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        token, _ = Token.objects.get_or_create(user=user)
+        return Response({'token': token.key}, status=status.HTTP_200_OK)
 
     @action(
         detail=True,
         methods=['post', 'delete'],
-        permission_classes=[IsAuthenticated])
+        permission_classes=[IsAuthenticated],
+        url_path='subscribe')
     def subscribe(self, request, pk=None):
         """
         Подписка на пользователя.
@@ -121,7 +111,8 @@ class UserViewSet(viewsets.ModelViewSet):
     @action(
         detail=False,
         methods=['get'],
-        permission_classes=[IsAuthenticated])
+        permission_classes=[IsAuthenticated],
+        url_path='me')
     def me(self, request):
         """
         Получение информации о текущем пользователе.
@@ -155,16 +146,36 @@ class RecipeViewSet(viewsets.ModelViewSet):
     """
     queryset = Recipe.objects.all()
     permission_classes = [IsAuthenticatedOrReadOnly]
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = RecipeFilter
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        return queryset.distinct()
 
     def get_serializer_class(self):
         if self.action in ['create', 'update', 'partial_update']:
             return CreateRecipeSerializer
         return RecipeSerializer
 
+    def perform_update(self, serializer):
+        """
+        Обновление рецепта с проверкой прав доступа.
+        """
+        recipe = self.get_object()
+        if recipe.author != self.request.user:
+            return Response(
+                {"detail": "У вас недостаточно прав."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        serializer.save()
+
     @action(
         detail=True,
         methods=['post', 'delete'],
-        permission_classes=[IsAuthenticated])
+        permission_classes=[IsAuthenticated],
+        url_path='favorite'
+    )
     def favorite(self, request, pk=None):
         """
         Добавление/удаление рецепта в избранное.
@@ -172,8 +183,9 @@ class RecipeViewSet(viewsets.ModelViewSet):
         recipe = self.get_object()
         if request.method == 'POST':
             serializer = FavoriteSerializer(
-                data={'user': request.user.id,
-                      'recipe': recipe.id})
+                data={'user': request.user.id, 'recipe': recipe.id},
+                context={'request': request}
+            )
             serializer.is_valid(raise_exception=True)
             serializer.save()
             return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -184,7 +196,9 @@ class RecipeViewSet(viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=['post', 'delete'],
-        permission_classes=[IsAuthenticated])
+        permission_classes=[IsAuthenticated],
+        url_path='shopping_list'
+    )
     def shopping_list(self, request, pk=None):
         """
         Добавление/удаление рецепта в список покупок.
@@ -192,7 +206,9 @@ class RecipeViewSet(viewsets.ModelViewSet):
         recipe = self.get_object()
         if request.method == 'POST':
             serializer = ShoppingListSerializer(
-                data={'user': request.user.id, 'recipe': recipe.id})
+                data={'user': request.user.id, 'recipe': recipe.id},
+                context={'request': request}
+            )
             serializer.is_valid(raise_exception=True)
             serializer.save()
             return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -201,7 +217,7 @@ class RecipeViewSet(viewsets.ModelViewSet):
                 user=request.user, recipe=recipe).delete()
             return Response(status=status.HTTP_204_NO_CONTENT)
 
-    @action(detail=True, methods=['get'])
+    @action(detail=True, methods=['get'], url_path='get_link')
     def get_link(self, request, pk=None):
         """
         Получение короткой ссылки на рецепт.
@@ -209,4 +225,4 @@ class RecipeViewSet(viewsets.ModelViewSet):
         recipe = get_object_or_404(Recipe, pk=pk)
         short_link = request.build_absolute_uri(
             reverse('recipe-short-link', args=[recipe.id]))
-        return Response({'short-link': short_link})
+        return Response({'short_link': short_link})
