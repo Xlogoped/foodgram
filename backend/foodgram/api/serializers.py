@@ -1,7 +1,6 @@
 from django.utils import timezone
-from rest_framework import serializers, validators
+from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
-from rest_framework_simplejwt.tokens import RefreshToken
 from drf_extra_fields.fields import Base64ImageField
 
 from recipes.config import (MAX_LENGTH_CODE, MAX_LENGTH_EMAIL,

@@ -150,10 +150,16 @@ class RecipeViewSet(viewsets.ModelViewSet):
     filterset_class = RecipeFilter
 
     def get_queryset(self):
+        """
+        Возвращает queryset с уникальными рецептами.
+        """
         queryset = super().get_queryset()
         return queryset.distinct()
 
     def get_serializer_class(self):
+        """
+        Возвращает сериализатор в зависимости от действия.
+        """
         if self.action in ['create', 'update', 'partial_update']:
             return CreateRecipeSerializer
         return RecipeSerializer
@@ -169,6 +175,18 @@ class RecipeViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_403_FORBIDDEN
             )
         serializer.save()
+
+    def perform_destroy(self, instance):
+        """
+        Удаление рецепта с проверкой прав доступа.
+        """
+        if instance.author != self.request.user:
+            return Response(
+                {"detail": "У вас недостаточно прав."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        instance.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(
         detail=True,

@@ -1,13 +1,6 @@
 from django.contrib.auth.models import AbstractUser
-from django.core.validators import (MaxValueValidator, MinValueValidator,
-                                    RegexValidator)
+from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models import Avg
-
-from recipes.abstract.models import (
-    PubDateTextAbstractModel,
-    NameSlugAbstractModel
-)
 
 
 class CustomUser(AbstractUser):
@@ -25,6 +18,17 @@ class CustomUser(AbstractUser):
         default='profiles/avatars/default.jpg',
         verbose_name='Аватар',
         help_text='Формат: JPG или PNG. Размер файла до 5 МБ.'
+    )
+
+    groups = models.ManyToManyField(
+        'auth.Group',
+        related_name='customuser_groups',
+        blank=True
+    )
+    user_permissions = models.ManyToManyField(
+        'auth.Permission',
+        related_name='customuser_permissions',
+        blank=True
     )
 
     class Meta:
