@@ -1,0 +1,23 @@
+MAX_LENGTH_NAME: int = 60
+
+LENGTH_SHORT_TEXT: int = 50
+LENGTH_LONG_TEXT: int = 100
+
+INGREDIENT_LENGTH_NAME: int = 120
+MEASUREMENT_UNIT_LENGTH: int = 60
+
+MIN_COOKING_TIME: int = 1
+
+REGEX_FIELD_SLUG = r'^[-a-zA-Z0-9_]+$'
+
+MAX_LENGTH_TAG: int = 35
+
+MAX_LENGTH_SLUG: int = 35
+
+MIN_AMOUNT_SUM: int = 1
+
+MAX_LENGTH_URL: int = 256
+MIN_LENGTH_URL: int = 20
+
+SHORT_LINK_MAX_POSTFIX: int = 10
+URL = 'https://pilot.hopto.org/'
