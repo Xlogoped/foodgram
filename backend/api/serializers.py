@@ -519,15 +519,8 @@ class ShoppingCartRecipeSerializer(ModelSerializer):
         ).data
 
 
-
-
-
-
-
-
-
 # def get_is_status(self, obj):
-#         """ Универсальный метод для проверки статуса (избранное/корзина) """
+#
 #         request = self.context.get('request')
 #         status_type = self.context.get('status_type')
 
@@ -539,7 +532,6 @@ class ShoppingCartRecipeSerializer(ModelSerializer):
 #         return False
 
 #     def to_representation(self, instance):
-#         """Переопределим метод чтобы передать правильный статус в контексте."""
 #         representation = super().to_representation(instance)
 #         representation['is_favorited'] = self.get_is_status(instance)
 #         representation['is_in_shopping_cart'] = self.get_is_status(instance)
