@@ -1,6 +1,4 @@
 from django.db import IntegrityError, transaction
-from django.conf import settings
-from datetime import timedelta
 from django.http import Http404, HttpResponse
 from rest_framework import filters, status
 from rest_framework.decorators import action
