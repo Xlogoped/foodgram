@@ -1,22 +1,56 @@
 from django.urls import include, path
-from rest_framework.routers import DefaultRouter
+from rest_framework import routers
 
-from api.views import (
-    UserViewSet,
-    IngredientViewSet,
-    RecipeViewSet,
-    TagViewSet
-)
+from . import views
+from .views import (RecipeFavoriteViewSet,
+                    RecipeShortURLView,
+                    RecipeShortLinkView)
 
-router = DefaultRouter()
 
-router.register('tags', TagViewSet, basename='tag')
-router.register('ingredients', IngredientViewSet, basename='ingredient')
-router.register('recipes', RecipeViewSet, basename='recipe')
-router.register('users', UserViewSet, basename='customuser')
+router = routers.DefaultRouter()
+router.register(r'tags', views.TagViewSet)
+router.register(r'ingredients', views.IngredientViewSet)
+router.register(r'recipes', views.RecipeViewSet)
 
 urlpatterns = [
+    path(
+        'recipes/download_shopping_cart/',
+        views.DownloadShoppingCartView.as_view(),
+        name='download_shopping_cart'
+    ),
+    path(
+        'recipes/<int:id>/favorite/',
+        RecipeFavoriteViewSet.as_view(
+            {
+                'post': 'favorite',
+                'delete': 'favorite_delete'
+            }
+        ),
+        name='recipe-favorite'
+    ),
+    path(
+        'recipes/<int:id>/shopping_cart/',
+        views.RecipeShoppingCartView.as_view(),
+        name='recipe_shopping_cart'
+    ),
+    path(
+        'recipes/<int:pk>/',
+        views.RecipeViewSet.as_view({
+            'get': 'retrieve',
+            'patch': 'update',
+            'delete': 'destroy',
+        }),
+        name='recipe-update'
+    ),
+    path(
+        'recipes/<int:recipe_id>/get-link/',
+        RecipeShortURLView.as_view(),
+        name='recipe-get-link'
+    ),
+    path(
+        'recipes/short-link/<str:token>/',
+        RecipeShortLinkView.as_view(),
+        name='recipe-short-link'
+    ),
     path('', include(router.urls)),
-    path('auth/', include('djoser.urls.authtoken')),
-    path('', include('djoser.urls')),
 ]
