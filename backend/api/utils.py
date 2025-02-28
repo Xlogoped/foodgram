@@ -21,7 +21,6 @@ def get_recipe_id_from_short_url(token):
     """
     serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
     try:
-        # Указываем максимальное время жизни токена (30 дней)
         data = serializer.loads(
             token, max_age=timedelta(days=30).total_seconds())
         return data['recipe_id']

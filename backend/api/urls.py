@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework import routers
 
-from .views import (TagViewSet, IngredientViewSet, RecipeViewSet,
+from .views import (TagViewSet, IngredientViewSet,
                     CustomUserViewSet, DownloadShoppingCartView,
                     RecipeFavoriteViewSet, RecipeShoppingCartView,
                     RecipeViewSet, RecipeShortURLView, RecipeShortLinkView)
@@ -53,7 +53,6 @@ urlpatterns = [
         RecipeShortLinkView.as_view(),
         name='recipe-short-link'
     ),
-########
     path(
         'subscriptions/',
         CustomUserViewSet.as_view({'get': 'subscriptions_list'}),
