@@ -31,3 +31,39 @@ Recipe API
 Аутентификация:
 
 Регистрация и аутентификация пользователей через токены.
+
+Как развернуть проект
+Клонирование и настройка репозитория
+Сделайте на GitHub - "Fork" репозитория, дайте ему какое-нибудь название.
+
+Клонируйте репозиторий (HTTPS) в Вашу рабочую папку:
+
+    git clone https://github.com/<Ваше имя на GitHub>/<название репозитория>.git
+Из Вашей рабочей папки перейдите в директорию проекта:
+    cd foodgram
+Создайте файл с переменными окружения:
+    touch .env
+Наполните файл .env своими данными на основе файла .env.example, лежащего в корне проекта:
+    SECRET_KEY=<секретный_ключ_Django>
+    DEBUG=<выбор_режима_отладки_True/False>
+    ALLOWED_HOSTS=<разрешенные_хосты_через_пробел>
+    DEV_DB=<выбор_базы_данных_для_отладки_True_это_dev_False_это_production>
+
+    POSTGRES_DB=<база_данных>
+    POSTGRES_USER=<имя_пользователя>
+    POSTGRES_PASSWORD=<пароль_пользователя>
+
+    DB_HOST=db
+    DB_PORT=5432
+Создание Docker-образов
+Замените <username> на Ваш логин на DockerHub:
+    cd frontend
+    docker build -t <username>/foodgram_frontend .
+    cd ../backend
+    docker build -t <username>/foodgram_backend .
+    cd ../gateway
+    docker build -t <username>/foodgram_gateway .
+Загрузите образы на DockerHub:
+    docker push <username>/foodgram_frontend
+    docker push <username>/foodgram_backend
+    docker push <username>/foodgram_gateway

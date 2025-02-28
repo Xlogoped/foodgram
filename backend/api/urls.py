@@ -1,21 +1,22 @@
 from django.urls import include, path
 from rest_framework import routers
 
-from . import views
-from .views import (RecipeFavoriteViewSet,
-                    RecipeShortURLView,
-                    RecipeShortLinkView)
+from .views import (TagViewSet, IngredientViewSet, RecipeViewSet,
+                    CustomUserViewSet, DownloadShoppingCartView,
+                    RecipeFavoriteViewSet, RecipeShoppingCartView,
+                    RecipeViewSet, RecipeShortURLView, RecipeShortLinkView)
 
 
 router = routers.DefaultRouter()
-router.register(r'tags', views.TagViewSet)
-router.register(r'ingredients', views.IngredientViewSet)
-router.register(r'recipes', views.RecipeViewSet)
+router.register(r'tags', TagViewSet)
+router.register(r'ingredients', IngredientViewSet)
+router.register(r'recipes', RecipeViewSet)
+router.register('', CustomUserViewSet, basename='users')
 
 urlpatterns = [
     path(
         'recipes/download_shopping_cart/',
-        views.DownloadShoppingCartView.as_view(),
+        DownloadShoppingCartView.as_view(),
         name='download_shopping_cart'
     ),
     path(
@@ -30,12 +31,12 @@ urlpatterns = [
     ),
     path(
         'recipes/<int:id>/shopping_cart/',
-        views.RecipeShoppingCartView.as_view(),
+        RecipeShoppingCartView.as_view(),
         name='recipe_shopping_cart'
     ),
     path(
         'recipes/<int:pk>/',
-        views.RecipeViewSet.as_view({
+        RecipeViewSet.as_view({
             'get': 'retrieve',
             'patch': 'update',
             'delete': 'destroy',
@@ -52,5 +53,32 @@ urlpatterns = [
         RecipeShortLinkView.as_view(),
         name='recipe-short-link'
     ),
+########
+    path(
+        'subscriptions/',
+        CustomUserViewSet.as_view({'get': 'subscriptions_list'}),
+        name='user-subscriptions-list'
+    ),
+    path(
+        '<int:id>/subscribe/',
+        CustomUserViewSet.as_view({
+            'post': 'subscriptions_detail',
+            'delete': 'subscriptions_delete'
+        }),
+        name='user-subscriptions-detail'
+    ),
+    path(
+        'me/avatar/',
+        CustomUserViewSet.as_view({
+            'put': 'update_avatar', 'post': 'update_avatar'}),
+        name='user-update-avatar'
+    ),
+    path(
+        'change_password/',
+        CustomUserViewSet.as_view({'post': 'change_password'}),
+        name='user-change-password'
+    ),
     path('', include(router.urls)),
 ]
+
+urlpatterns += router.urls

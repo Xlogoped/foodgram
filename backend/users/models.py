@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
+from django.db.models import UniqueConstraint
 from django.core.validators import EmailValidator, RegexValidator
 
 
@@ -38,12 +39,14 @@ class CustomUserManager(BaseUserManager):
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
 
-        if extra_fields.get("is_staff") is not True:
+        if not extra_fields.get("is_staff"):
             raise ValueError(
-                "Суперпользователь должен иметь is_staff=True.")
-        if extra_fields.get("is_superuser") is not True:
+                "Суперпользователь должен иметь is_staff=True."
+            )
+        if not extra_fields.get("is_superuser"):
             raise ValueError(
-                "Суперпользователь должен иметь is_superuser=True.")
+                "Суперпользователь должен иметь is_superuser=True."
+            )
 
         return self.create_user(
             email, username, first_name,
@@ -85,7 +88,6 @@ class CustomUser(AbstractUser):
     )
     first_name = models.CharField("Имя", max_length=150, blank=False)
     last_name = models.CharField("Фамилия", max_length=150, blank=False)
-    is_subscribed = models.BooleanField("Подписаться на автора", default=False)
     avatar = models.ImageField(
         "Аватар",
         upload_to="users/images/", null=True, blank=True)
@@ -115,9 +117,14 @@ class Subscribe(models.Model):
     )
 
     class Meta:
-        unique_together = ('subscriber', 'subscribed_to')
         verbose_name = 'Подписка'
         verbose_name_plural = 'Подписки'
+        constraints = [
+            UniqueConstraint(
+                fields=['subscriber', 'subscribed_to'],
+                name='unique_subscription'
+            )
+        ]
 
     def __str__(self):
         return f'{self.subscriber} -> {self.subscribed_to}'

@@ -2,7 +2,7 @@ from django.core.validators import (MaxLengthValidator, MinLengthValidator,
                                     MinValueValidator, RegexValidator,
                                     MaxValueValidator)
 from django.db import models
-from colorfield.fields import ColorField
+from django.db.models import UniqueConstraint
 
 from users.models import CustomUser
 
@@ -12,15 +12,6 @@ class Tag(models.Model):
         max_length=35,
         validators=[MinLengthValidator(1), MaxLengthValidator(200)],
         verbose_name='Имя тега'
-    )
-    color = ColorField(
-        default='#FF0000',
-        samples=[
-            ('#FF0000', 'Красный'),
-            ('#00FF00', 'Зеленый'),
-            ('#0000FF', 'Синий'),
-        ],
-        verbose_name='Цвет тега',
     )
     slug = models.SlugField(
         max_length=200,
@@ -104,14 +95,20 @@ class RecipeIngredient(models.Model):
     ingredient = models.ForeignKey(
         Ingredient,
         on_delete=models.CASCADE,
-        verbose_name='Игредиент',
+        verbose_name='Ингредиент',
         related_name='recipe_ingredients'
     )
     amount = models.IntegerField(verbose_name='Количество')
 
     class Meta:
-        verbose_name = 'Игредиент для рецепта'
-        verbose_name_plural = 'Игредиенты для рецепта'
+        verbose_name = 'Ингредиент для рецепта'
+        verbose_name_plural = 'Ингредиенты для рецепта'
+        constraints = [
+            UniqueConstraint(
+                fields=['recipe', 'ingredient'],
+                name='unique_recipe_ingredient'
+            )
+        ]
 
     def __str__(self):
         return f'{self.recipe}, {self.ingredient}'
@@ -119,7 +116,8 @@ class RecipeIngredient(models.Model):
 
 class FavoriteRecipe(models.Model):
     recipe = models.ForeignKey(
-        Recipe, on_delete=models.CASCADE,
+        Recipe,
+        on_delete=models.CASCADE,
         verbose_name='Рецепт',
         related_name='favorited_by'
     )
@@ -133,7 +131,12 @@ class FavoriteRecipe(models.Model):
     class Meta:
         verbose_name = 'Избранный рецепт'
         verbose_name_plural = 'Избранные рецепты'
-        unique_together = ('recipe', 'user')
+        constraints = [
+            UniqueConstraint(
+                fields=['recipe', 'user'],
+                name='unique_favorite_recipe'
+            )
+        ]
 
     def __str__(self):
         return f'{self.recipe} {self.user.username}'

@@ -6,9 +6,9 @@ from .models import (FavoriteRecipe, Ingredient, Recipe, RecipeIngredient,
 
 @admin.register(Tag)
 class TagAdmin(admin.ModelAdmin):
-    list_display = ('name', 'color', 'slug')
-    list_display_links = ('name', 'color', 'slug')
-    ordering = ('name', 'color', 'slug')
+    list_display = ('name', 'slug')
+    list_display_links = ('name', 'slug')
+    ordering = ('name', 'slug')
 
 
 @admin.register(Ingredient)
