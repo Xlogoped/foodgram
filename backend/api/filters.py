@@ -1,8 +1,8 @@
 
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import filters
+import django_filters
 
-from recipes.models import FavoriteRecipe, ShoppingCard
+from recipes.models import Recipe, Tag
 
 
 class IngredientFilterBackend(DjangoFilterBackend):
@@ -13,33 +13,29 @@ class IngredientFilterBackend(DjangoFilterBackend):
         return queryset
 
 
-class RecipeFilter(filters.BaseFilterBackend):
-    """
-    Кастомный фильтр для рецептов.
-    Поддерживает фильтрацию по автору, тегам, избранному и списку покупок.
-    """
+class RecipeFilter(django_filters.FilterSet):
+    """Фильтр для рецептов: автор, теги, избранное и список покупок."""
 
-    def filter_queryset(self, request, queryset, view):
+    tags = django_filters.ModelMultipleChoiceFilter(
+        field_name="tags__slug",
+        to_field_name="slug",
+        queryset=Tag.objects.all()
+    )
+    author = django_filters.NumberFilter(field_name="author__id")
+    is_favorited = django_filters.BooleanFilter(method="filter_favorited")
+    is_in_shopping_cart = django_filters.BooleanFilter(
+        method="filter_in_shopping_cart")
 
-        author_id = request.query_params.get('author')
-        if author_id:
-            queryset = queryset.filter(author__id=author_id)
-        tags = request.query_params.getlist('tags')
-        if tags:
-            queryset = queryset.filter(tags__slug__in=tags).distinct()
-
-        is_favorited = request.query_params.get('is_favorited')
-        if is_favorited and request.user.is_authenticated:
-            favorited_recipes = FavoriteRecipe.objects.filter(
-                user=request.user
-            ).values_list('recipe_id', flat=True)
-            queryset = queryset.filter(id__in=favorited_recipes)
-
-        is_in_shopping_cart = request.query_params.get('is_in_shopping_cart')
-        if is_in_shopping_cart and request.user.is_authenticated:
-            shopping_cart_recipes = ShoppingCard.objects.filter(
-                user=request.user
-            ).values_list('recipe_id', flat=True)
-            queryset = queryset.filter(id__in=shopping_cart_recipes)
-
+    def filter_favorited(self, queryset, name, value):
+        if value and self.request.user.is_authenticated:
+            return queryset.filter(favorite_recipes__user=self.request.user)
         return queryset
+
+    def filter_in_shopping_cart(self, queryset, name, value):
+        if value and self.request.user.is_authenticated:
+            return queryset.filter(shopping_cart__user=self.request.user)
+        return queryset
+
+    class Meta:
+        model = Recipe
+        fields = ["author", "tags"]

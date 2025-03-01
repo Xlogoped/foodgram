@@ -312,12 +312,10 @@ class RecipeSerializer(serializers.ModelSerializer):
         ingredient_ids = [ingredient['id'] for ingredient in ingredients_data]
         ingredients = Ingredient.objects.filter(id__in=ingredient_ids)
 
-        # Словарь для быстрого доступа к ингредиентам по их ID
         ingredients_by_id = {
             ingredient.id: ingredient for ingredient in ingredients}
         ingredient_ids_set = set(ingredient_ids)
 
-        # Проверка, что все ингредиенты существуют
         if len(ingredients_by_id) != len(ingredient_ids_set):
             raise serializers.ValidationError({
                 'ingredients': 'Некоторые ингредиенты не существуют!'
@@ -327,14 +325,12 @@ class RecipeSerializer(serializers.ModelSerializer):
         for ingredient_data in ingredients_data:
             ingredient_id = ingredient_data.get('id')
 
-            # Проверка на уникальность ингредиентов
             if ingredient_id in seen_ingredient_ids:
                 raise serializers.ValidationError({
                     'ingredients': 'Ингредиенты должны быть уникальными!'
                 })
             seen_ingredient_ids.add(ingredient_id)
 
-            # Валидация количества ингредиента
             amount = ingredient_data.get('amount')
             try:
                 amount = int(amount)
@@ -347,7 +343,6 @@ class RecipeSerializer(serializers.ModelSerializer):
                     'ingredients': 'Количество должно быть больше или равно 1!'
                 })
 
-            # Добавляем объект ингредиента в данные
             ingredient_data['ingredient_obj'] = ingredients_by_id[
                 ingredient_id]
 
@@ -365,10 +360,8 @@ class RecipeSerializer(serializers.ModelSerializer):
         tag_ids = set(tags_data)
         tags = Tag.objects.filter(id__in=tag_ids)
 
-        # Словарь для быстрого доступа к тегам по их ID
         tags_by_id = {tag.id: tag for tag in tags}
 
-        # Проверка, что все теги существуют
         if len(tags_by_id) != len(tag_ids):
             raise serializers.ValidationError({
                 'tags': 'Некоторые теги не существуют!'
