@@ -1,17 +1,14 @@
-from django.db import transaction
 from django.db.models import Sum
 from django.http import HttpResponse
 from django.conf import settings
 from django.contrib.auth import update_session_auth_hash
 from djoser.views import UserViewSet
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import status
+from rest_framework import status, filters
 from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import (AllowAny, IsAuthenticated,
                                         IsAuthenticatedOrReadOnly)
-from rest_framework.exceptions import (NotAuthenticated, NotFound,)
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
@@ -68,51 +65,48 @@ class CustomUserViewSet(UserViewSet):
             self.permission_classes = [IsAuthenticated]
         return super().get_permissions()
 
-    @action(detail=False, methods=["get"])
+    @action(
+        detail=False, methods=["get"], permission_classes=[IsAuthenticated])
     def subscriptions_list(self, request):
         """
         Возвращает список пользователей, на которых подписан пользователь.
         """
-        if not self.request.user.is_authenticated:
-            raise NotAuthenticated(
-                "Требуется аутентификация для просмотра подписок.")
-
         subscribe_queryset = Subscribe.objects.filter(
             subscriber=self.request.user)
+        # Если подписок нет, возвращаем пустой список
         if not subscribe_queryset.exists():
-            raise NotFound("У вас нет ни одной подписки.")
+            return Response([], status=status.HTTP_200_OK)
 
         subscribed_users = CustomUser.objects.filter(
             id__in=subscribe_queryset.values_list("subscribed_to", flat=True)
         )
 
-        paginator = PageNumberPagination()
-        paginator.page_size = settings.REST_FRAMEWORK["PAGE_SIZE"]
-        result_page = paginator.paginate_queryset(subscribed_users, request)
-
         recipes_limit = request.query_params.get("recipes_limit")
         serializer = SubscriptionSerializer(
-            result_page,
+            subscribed_users,
             many=True,
             context={"recipes_limit": recipes_limit, "request": request},
         )
-        return paginator.get_paginated_response(serializer.data)
+
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(
         detail=True,
         methods=["post"],
-        permission_classes=[IsAuthenticated])
+        permission_classes=[IsAuthenticated]
+    )
     def subscriptions_detail(self, request, id=None):
         """
         Подписывает текущего пользователя на другого пользователя.
         """
-        subscriber = self.request.user
+        subscriber = request.user
 
         if subscriber.id == id:
             return Response(
                 {"detail": "Вы не можете подписаться на себя."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
         try:
             subscribed_to = CustomUser.objects.get(pk=id)
         except CustomUser.DoesNotExist:
@@ -128,10 +122,8 @@ class CustomUserViewSet(UserViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        with transaction.atomic():
-            Subscribe.objects.create(
-                subscriber=subscriber,
-                subscribed_to=subscribed_to)
+        Subscribe.objects.create(
+            subscriber=subscriber, subscribed_to=subscribed_to)
 
         recipes_limit = request.query_params.get("recipes_limit")
         serializer = SubscriptionSerializer(
@@ -220,8 +212,9 @@ class IngredientViewSet(ReadOnlyModelViewSet):
     """
     queryset = Ingredient.objects.all()
     serializer_class = IngredientSerializer
-    permission_classes = (AllowAny,)
-    filter_backends = (IngredientFilterBackend,)
+    filter_backends = (DjangoFilterBackend, filters.SearchFilter)
+    filterset_class = IngredientFilterBackend
+    search_fields = ('^name',)
     pagination_class = None
 
 
@@ -253,6 +246,12 @@ class RecipeViewSet(ModelViewSet):
         Удаляет рецепт. Только автор рецепта может его удалить.
         """
         instance = self.get_object()
+        if instance.author != request.user:
+            return Response(
+                {'detail': 'У вас нет прав для удаления этого рецепта.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         self.perform_destroy(instance)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

@@ -1,41 +1,53 @@
+from django_filters.rest_framework import (
+    AllValuesMultipleFilter,
+    BooleanFilter,
+    CharFilter,
+    FilterSet,
+)
 
-from django_filters.rest_framework import DjangoFilterBackend
-import django_filters
-
-from recipes.models import Recipe, Tag
-
-
-class IngredientFilterBackend(DjangoFilterBackend):
-    def filter_queryset(self, request, queryset, view):
-        name = request.query_params.get('name')
-        if name:
-            return queryset.filter(name__istartswith=name)
-        return queryset
+from recipes.models import Recipe, Ingredient
 
 
-class RecipeFilter(django_filters.FilterSet):
-    """Фильтр для рецептов: автор, теги, избранное и список покупок."""
+class IngredientFilterBackend(FilterSet):
+    """Фильтр для Ингредиентов."""
 
-    tags = django_filters.ModelMultipleChoiceFilter(
-        field_name="tags__slug",
-        to_field_name="slug",
-        queryset=Tag.objects.all()
+    name = CharFilter(lookup_expr='istartswith')
+
+    class Meta:
+        model = Ingredient
+        fields = ('name',)
+
+
+class RecipeFilter(FilterSet):
+    """Фильтр для Рецептов."""
+
+    tags = AllValuesMultipleFilter(
+        field_name='tags__slug',
+        lookup_expr='contains',
     )
-    author = django_filters.NumberFilter(field_name="author__id")
-    is_favorited = django_filters.BooleanFilter(method="filter_favorited")
-    is_in_shopping_cart = django_filters.BooleanFilter(
-        method="filter_in_shopping_cart")
 
-    def filter_favorited(self, queryset, name, value):
-        if value and self.request.user.is_authenticated:
-            return queryset.filter(favorite_recipes__user=self.request.user)
-        return queryset
-
-    def filter_in_shopping_cart(self, queryset, name, value):
-        if value and self.request.user.is_authenticated:
-            return queryset.filter(shopping_cart__user=self.request.user)
-        return queryset
+    is_favorited = BooleanFilter(
+        method='get_is_favorited'
+    )
+    is_in_shopping_cart = BooleanFilter(
+        method='get_is_in_shopping_cart'
+    )
 
     class Meta:
         model = Recipe
-        fields = ["author", "tags"]
+        fields = (
+            'author',
+            'tags',
+            'is_favorited',
+            'is_in_shopping_cart'
+        )
+
+    def get_is_favorited(self, queryset, name, value):
+        if self.request.user.is_authenticated and value:
+            return queryset.filter(favourites__user=self.request.user)
+        return queryset
+
+    def get_is_in_shopping_cart(self, queryset, name, value):
+        if self.request.user.is_authenticated and value:
+            return queryset.filter(shopping_lists__user=self.request.user)
+        return queryset
