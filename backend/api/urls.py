@@ -20,7 +20,7 @@ urlpatterns = [
         name='download_shopping_cart'
     ),
     path(
-        'recipes/<int:id>/favorite/',
+        'recipes/<int:recipe_id>/favorite/',
         RecipeFavoriteViewSet.as_view(
             {
                 'post': 'favorite',
@@ -30,12 +30,12 @@ urlpatterns = [
         name='recipe-favorite'
     ),
     path(
-        'recipes/<int:id>/shopping_cart/',
+        'recipes/<int:recipe_id>/shopping_cart/',
         RecipeShoppingCartView.as_view(),
         name='recipe_shopping_cart'
     ),
     path(
-        'recipes/<int:pk>/',
+        'recipes/<int:recipe_id>/',
         RecipeViewSet.as_view({
             'get': 'retrieve',
             'patch': 'update',
@@ -59,7 +59,7 @@ urlpatterns = [
         name='user-subscriptions-list'
     ),
     path(
-        '<int:id>/subscribe/',
+        '<int:recipe_id>/subscribe/',
         CustomUserViewSet.as_view({
             'post': 'subscriptions_detail',
             'delete': 'subscriptions_delete'

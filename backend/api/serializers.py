@@ -10,6 +10,8 @@ from users.models import CustomUser, Subscribe
 from .utils import generate_short_url
 from .fields import Base64ImageField
 
+MIN_PASSWORD = 8
+
 
 class AvatarSerializer(serializers.ModelSerializer):
     """
@@ -90,7 +92,7 @@ class ChangePasswordSerializer(serializers.Serializer):
     new_password = serializers.CharField(required=True)
 
     def validate_new_password(self, value):
-        if len(value) < 8:
+        if len(value) < MIN_PASSWORD:
             raise ValidationError(
                 "Пароль должен содержать минимум 8 символов.")
         return value
@@ -160,7 +162,8 @@ class SubscriptionSerializer(ModelSerializer):
         """
         return Recipe.objects.filter(author=obj.id).count()
 
-    def _check_is_subscribed(self, user, author):
+    @staticmethod
+    def _check_is_subscribed(user, author: CustomUser) -> bool:
         """
         Вспомогательный метод для проверки подписки.
         """
@@ -296,7 +299,7 @@ class RecipeSerializer(serializers.ModelSerializer):
         """ Генерирует короткую ссылку для рецепта на лету. """
         return generate_short_url(obj.id)
 
-    def validate_ingredients(self, ingredients_data):
+    def validate_ingredients(self, ingredients_data: list) -> list:
         """
         Валидирует список ингредиентов.
         Оптимизировано для предотвращения лишних запросов в БД.
@@ -307,13 +310,15 @@ class RecipeSerializer(serializers.ModelSerializer):
             })
 
         ingredient_ids = [ingredient['id'] for ingredient in ingredients_data]
-        ingredient_objs = Ingredient.objects.filter(id__in=ingredient_ids)
+        ingredients = Ingredient.objects.filter(id__in=ingredient_ids)
 
-        ingredient_objs_dict = {
-            ingredient.id: ingredient for ingredient in ingredient_objs}
+        # Словарь для быстрого доступа к ингредиентам по их ID
+        ingredients_by_id = {
+            ingredient.id: ingredient for ingredient in ingredients}
         ingredient_ids_set = set(ingredient_ids)
 
-        if len(ingredient_objs_dict) != len(ingredient_ids_set):
+        # Проверка, что все ингредиенты существуют
+        if len(ingredients_by_id) != len(ingredient_ids_set):
             raise serializers.ValidationError({
                 'ingredients': 'Некоторые ингредиенты не существуют!'
             })
@@ -321,12 +326,15 @@ class RecipeSerializer(serializers.ModelSerializer):
         seen_ingredient_ids = set()
         for ingredient_data in ingredients_data:
             ingredient_id = ingredient_data.get('id')
+
+            # Проверка на уникальность ингредиентов
             if ingredient_id in seen_ingredient_ids:
                 raise serializers.ValidationError({
                     'ingredients': 'Ингредиенты должны быть уникальными!'
                 })
             seen_ingredient_ids.add(ingredient_id)
 
+            # Валидация количества ингредиента
             amount = ingredient_data.get('amount')
             try:
                 amount = int(amount)
@@ -338,27 +346,35 @@ class RecipeSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({
                     'ingredients': 'Количество должно быть больше или равно 1!'
                 })
-            ingredient_data['ingredient_obj'] = ingredient_objs_dict[
+
+            # Добавляем объект ингредиента в данные
+            ingredient_data['ingredient_obj'] = ingredients_by_id[
                 ingredient_id]
+
         return ingredients_data
 
-    def validate_tags(self, tags_data):
-        """ Валидирует список тегов. """
+    def validate_tags(self, tags_data: list) -> list:
+        """
+        Валидирует список тегов.
+        """
         if not tags_data:
             raise serializers.ValidationError({
                 'tags': 'Добавьте хотя бы один тег!'
             })
 
         tag_ids = set(tags_data)
-        tag_objs = Tag.objects.filter(id__in=tag_ids)
+        tags = Tag.objects.filter(id__in=tag_ids)
 
-        tag_objs_dict = {tag.id: tag for tag in tag_objs}
-        if len(tag_objs_dict) != len(tag_ids):
+        # Словарь для быстрого доступа к тегам по их ID
+        tags_by_id = {tag.id: tag for tag in tags}
+
+        # Проверка, что все теги существуют
+        if len(tags_by_id) != len(tag_ids):
             raise serializers.ValidationError({
                 'tags': 'Некоторые теги не существуют!'
             })
 
-        return list(tag_objs_dict.keys())
+        return list(tags_by_id.keys())
 
     def create_recipe_ingredients(self, recipe, ingredients):
         """ Создаёт связь рецепта с ингредиентами """
@@ -386,11 +402,7 @@ class RecipeSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         """ Обновляет существующий рецепт на основе валидированных данных. """
-        instance.name = validated_data.get('name', instance.name)
-        instance.text = validated_data.get('text', instance.text)
-        instance.cooking_time = validated_data.get(
-            'cooking_time', instance.cooking_time
-        )
+        instance = super().update(instance, validated_data)
 
         if 'ingredients' in validated_data:
             ingredients = validated_data.pop('ingredients')

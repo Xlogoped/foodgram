@@ -159,8 +159,12 @@ class ShoppingCard(models.Model):
     class Meta:
         verbose_name = 'Список покупок'
         verbose_name_plural = 'Списоки покупок'
-        unique_together = ('recipe', 'user')
+        constraints = [
+            UniqueConstraint(
+                fields=['recipe', 'user'],
+                name='shoping_card'
+            )
+        ]
 
     def __str__(self):
-        if self.user.username is not None:
-            return f'{self.recipe} {self.user.username}'
+        return f'{self.recipe} {self.user.username}'
