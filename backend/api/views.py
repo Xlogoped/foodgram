@@ -1,6 +1,5 @@
 from django.db.models import Sum
 from django.http import HttpResponse
-from django.conf import settings
 from django.contrib.auth import update_session_auth_hash
 from djoser.views import UserViewSet
 from django_filters.rest_framework import DjangoFilterBackend
