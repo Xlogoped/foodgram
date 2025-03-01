@@ -35,15 +35,6 @@ urlpatterns = [
         name='recipe_shopping_cart'
     ),
     path(
-        'recipes/<int:recipe_id>/',
-        RecipeViewSet.as_view({
-            'get': 'retrieve',
-            'patch': 'update',
-            'delete': 'destroy',
-        }),
-        name='recipe-update'
-    ),
-    path(
         'recipes/<int:recipe_id>/get-link/',
         RecipeShortURLView.as_view(),
         name='recipe-get-link'
