@@ -1,11 +1,10 @@
 from django.urls import include, path
 from rest_framework import routers
 
-from .views import (TagViewSet, IngredientViewSet,
-                    CustomUserViewSet, DownloadShoppingCartView,
-                    RecipeFavoriteViewSet, RecipeShoppingCartView,
-                    RecipeViewSet, RecipeShortURLView, RecipeShortLinkView)
-
+from .views import (CustomUserViewSet, DownloadShoppingCartView,
+                    IngredientViewSet, RecipeFavoriteViewSet,
+                    RecipeShoppingCartView, RecipeShortLinkView,
+                    RecipeShortURLView, RecipeViewSet, TagViewSet)
 
 router = routers.DefaultRouter()
 router.register(r'tags', TagViewSet)
@@ -50,7 +49,7 @@ urlpatterns = [
         name='user-subscriptions-list'
     ),
     path(
-        '<int:recipe_id>/subscribe/',
+        '<int:user_id>/subscribe/',
         CustomUserViewSet.as_view({
             'post': 'subscriptions_detail',
             'delete': 'subscriptions_delete'

@@ -1,11 +1,7 @@
-from django_filters.rest_framework import (
-    AllValuesMultipleFilter,
-    BooleanFilter,
-    CharFilter,
-    FilterSet,
-)
-
-from recipes.models import Recipe, Ingredient
+from django_filters.rest_framework import (AllValuesMultipleFilter,
+                                           BooleanFilter, CharFilter,
+                                           FilterSet)
+from recipes.models import Ingredient, Recipe
 
 
 class IngredientFilterBackend(FilterSet):

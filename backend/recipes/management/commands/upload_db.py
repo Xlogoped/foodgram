@@ -1,10 +1,10 @@
 import json
 
 from django.core.management.base import BaseCommand, CommandError
+from recipes.models import Ingredient, Tag
 from tqdm import tqdm
 
 from foodgram.settings import PATH_TO_INGREDIENTS, PATH_TO_TAGS
-from recipes.models import Ingredient, Tag
 
 
 class Command(BaseCommand):

@@ -1,7 +1,7 @@
-from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from datetime import timedelta
 
 from django.conf import settings
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 
 def generate_short_url(recipe_id):

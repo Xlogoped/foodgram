@@ -1,6 +1,6 @@
-from django.core.validators import (MaxLengthValidator, MinLengthValidator,
-                                    MinValueValidator, RegexValidator,
-                                    MaxValueValidator)
+from django.core.validators import (MaxLengthValidator, MaxValueValidator,
+                                    MinLengthValidator, MinValueValidator,
+                                    RegexValidator)
 from django.db import models
 from django.db.models import UniqueConstraint
 

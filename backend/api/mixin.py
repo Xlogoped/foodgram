@@ -1,8 +1,9 @@
 from django.shortcuts import get_object_or_404
+from recipes.models import CustomUser, Recipe
 from rest_framework import status
 from rest_framework.response import Response
 
-from recipes.models import Recipe
+from users.models import Subscribe
 
 
 class RecipeActionMixin:
@@ -37,3 +38,15 @@ class RecipeActionMixin:
         obj.delete()
 
         return None, status.HTTP_204_NO_CONTENT
+
+
+class SubscriptionMixin:
+    """Миксин для проверки подписки пользователя."""
+
+    @staticmethod
+    def is_subscribed(user, author: CustomUser) -> bool:
+        """Возвращает True, если `user` подписан на `author`."""
+        return user.is_authenticated and Subscribe.objects.filter(
+            subscriber=user,
+            subscribed_to=author
+        ).exists()

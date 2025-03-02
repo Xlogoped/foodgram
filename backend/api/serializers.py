@@ -1,14 +1,15 @@
-from django.core.validators import MinValueValidator, MaxValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from djoser.serializers import UserCreateSerializer, UserSerializer
-from rest_framework import serializers
-from rest_framework.validators import UniqueTogetherValidator
-from rest_framework.serializers import (ModelSerializer, ValidationError)
-
 from recipes.models import (FavoriteRecipe, Ingredient, Recipe,
                             RecipeIngredient, ShoppingCard, Tag)
+from rest_framework import serializers
+from rest_framework.serializers import ModelSerializer, ValidationError
+from rest_framework.validators import UniqueTogetherValidator
 from users.models import CustomUser, Subscribe
-from .utils import generate_short_url
+
 from .fields import Base64ImageField
+from .mixin import SubscriptionMixin
+from .utils import generate_short_url
 
 MIN_PASSWORD = 8
 
@@ -51,7 +52,7 @@ class CustomUserCreateSerializer(UserCreateSerializer):
         write_only_fields = ('password',)
 
 
-class CustomUserSerializer(UserSerializer):
+class CustomUserSerializer(UserSerializer, SubscriptionMixin):
     """
     Сериализатор для отображения информации о пользователе.
     Добавляет поле is_subscribed для проверки подписки на пользователя.
@@ -72,16 +73,9 @@ class CustomUserSerializer(UserSerializer):
         ]
 
     def get_is_subscribed(self, obj):
-        """
-        Проверяет, подписан ли текущий пользователь на данного пользователя.
-        """
-        user = self.context['request'].user
-        if user.is_authenticated:
-            return Subscribe.objects.filter(
-                subscriber=user,
-                subscribed_to=obj
-            ).exists()
-        return False
+        """Определяет, подписан ли текущий пользователь"""
+        request = self.context.get('request')
+        return self.is_subscribed(request.user, obj) if request else False
 
 
 class ChangePasswordSerializer(serializers.Serializer):
@@ -124,7 +118,7 @@ class RecipeSubscribeSerializer(ModelSerializer):
         ]
 
 
-class SubscriptionSerializer(ModelSerializer):
+class SubscriptionSerializer(ModelSerializer, SubscriptionMixin):
     """
     Сериализатор для отображения информации о подписке на пользователя.
     Включает список рецептов и их количество.
@@ -162,26 +156,10 @@ class SubscriptionSerializer(ModelSerializer):
         """
         return Recipe.objects.filter(author=obj.id).count()
 
-    @staticmethod
-    def _check_is_subscribed(user, author: CustomUser) -> bool:
-        """
-        Вспомогательный метод для проверки подписки.
-        """
-        if user.is_authenticated:
-            return Subscribe.objects.filter(
-                subscriber=user,
-                subscribed_to=author
-            ).exists()
-        return False
-
     def get_is_subscribed(self, obj):
-        """
-        Проверяет, подписан ли текущий пользователь на данного пользователя.
-        """
-        request = self.context.get('request', None)
-        if request is not None:
-            return self._check_is_subscribed(request.user, obj)
-        return False
+        """Определяет, подписан ли текущий пользователь"""
+        request = self.context.get('request')
+        return self.is_subscribed(request.user, obj) if request else False
 
 
 class TagSerializer(serializers.ModelSerializer):
@@ -406,7 +384,6 @@ class RecipeSerializer(serializers.ModelSerializer):
             tags = validated_data.pop('tags')
             instance.tags.set(tags)
 
-        instance.save()
         return instance
 
 

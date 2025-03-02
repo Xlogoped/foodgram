@@ -3,15 +3,13 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv()
 
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'default_secret_key')
 
-DEBUG = True
-# os.getenv('DEBUG', 'False').lower() in ('True', '1')
+DEBUG = os.getenv('DEBUG', 'False').lower() in ('True', '1')
 
 ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '').split(',')
 

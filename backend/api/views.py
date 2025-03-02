@@ -1,9 +1,13 @@
+from http import HTTPStatus
+
+from django.contrib.auth import update_session_auth_hash
 from django.db.models import Sum
 from django.http import HttpResponse
-from django.contrib.auth import update_session_auth_hash
-from djoser.views import UserViewSet
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import status, filters
+from djoser.views import UserViewSet
+from recipes.models import (FavoriteRecipe, Ingredient, Recipe,
+                            RecipeIngredient, ShoppingCard, Tag)
+from rest_framework import filters, status
 from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import (AllowAny, IsAuthenticated,
@@ -11,22 +15,17 @@ from rest_framework.permissions import (AllowAny, IsAuthenticated,
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
-from http import HTTPStatus
-
-from recipes.models import (FavoriteRecipe, Ingredient, Recipe,
-                            RecipeIngredient, ShoppingCard, Tag)
 from users.models import CustomUser, Subscribe
 
 from .filters import IngredientFilterBackend, RecipeFilter
-from .pagination import CustomPagination
-from .serializers import (IngredientSerializer, RecipeFavoriteSerializer,
-                          RecipeSerializer, TagSerializer,
-                          CustomUserSerializer,
-                          SubscriptionSerializer,
-                          AvatarSerializer,
-                          ChangePasswordSerializer,
-                          CustomUserCreateSerializer,)
 from .mixin import RecipeActionMixin
+from .pagination import CustomPagination
+from .permissions import IsAuthorOrReadOnly
+from .serializers import (AvatarSerializer, ChangePasswordSerializer,
+                          CustomUserCreateSerializer, CustomUserSerializer,
+                          IngredientSerializer, RecipeFavoriteSerializer,
+                          RecipeSerializer, SubscriptionSerializer,
+                          TagSerializer)
 from .utils import generate_short_url, get_recipe_id_from_short_url
 
 
@@ -72,7 +71,6 @@ class CustomUserViewSet(UserViewSet):
         """
         subscribe_queryset = Subscribe.objects.filter(
             subscriber=self.request.user)
-        # Если подписок нет, возвращаем пустой список
         if not subscribe_queryset.exists():
             return Response([], status=status.HTTP_200_OK)
 
@@ -94,28 +92,23 @@ class CustomUserViewSet(UserViewSet):
         methods=["post"],
         permission_classes=[IsAuthenticated]
     )
-    def subscriptions_detail(self, request, id=None):
+    def subscriptions_detail(self, request, user_id=None):
         """
         Подписывает текущего пользователя на другого пользователя.
         """
         subscriber = request.user
 
-        if subscriber.id == id:
+        if subscriber.id == user_id:
             return Response(
                 {"detail": "Вы не можете подписаться на себя."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        try:
-            subscribed_to = CustomUser.objects.get(pk=id)
-        except CustomUser.DoesNotExist:
-            return Response(
-                {"detail": "Пользователя с таким ID не существует."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
+        subscribed_to = get_object_or_404(CustomUser, pk=user_id)
 
-        if Subscribe.objects.filter(subscriber=subscriber,
-                                    subscribed_to=subscribed_to).exists():
+        if Subscribe.objects.filter(
+            subscriber=subscriber, subscribed_to=subscribed_to
+        ).exists():
             return Response(
                 {"detail": "Вы уже подписаны на этого пользователя."},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -135,29 +128,25 @@ class CustomUserViewSet(UserViewSet):
     @action(
         detail=True,
         methods=["delete"],
-        permission_classes=[IsAuthenticated])
-    def subscriptions_delete(self, request, id=None):
+        permission_classes=[IsAuthenticated]
+    )
+    def subscriptions_delete(self, request, user_id=None):
         """
         Отписывает текущего пользователя от другого пользователя.
         """
-        subscriber = self.request.user
+        subscriber = request.user
 
-        try:
-            subscribed_to = CustomUser.objects.get(pk=id)
-        except CustomUser.DoesNotExist:
-            return Response(
-                {"detail": "Пользователя с таким ID не существует."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
+        subscribed_to = get_object_or_404(CustomUser, pk=user_id)
+
         subscribe = Subscribe.objects.filter(
             subscriber=subscriber, subscribed_to=subscribed_to
         )
-
         if not subscribe.exists():
             return Response(
                 {"detail": "Вы не подписаны на этого пользователя."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
         subscribe.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -228,7 +217,7 @@ class RecipeViewSet(ModelViewSet):
     serializer_class = RecipeSerializer
     filter_backends = (DjangoFilterBackend,)
     filterset_class = RecipeFilter
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticatedOrReadOnly, IsAuthorOrReadOnly]
     pagination_class = CustomPagination
 
     def perform_create(self, serializer):
@@ -245,12 +234,6 @@ class RecipeViewSet(ModelViewSet):
         Удаляет рецепт. Только автор рецепта может его удалить.
         """
         instance = self.get_object()
-        if instance.author != request.user:
-            return Response(
-                {'detail': 'У вас нет прав для удаления этого рецепта.'},
-                status=status.HTTP_403_FORBIDDEN
-            )
-
         self.perform_destroy(instance)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -262,22 +245,23 @@ class RecipeFavoriteViewSet(ModelViewSet, RecipeActionMixin):
 
     @action(detail=True, methods=["post"],
             permission_classes=[IsAuthenticated])
-    def favorite(self, request, id=None):
+    def favorite(self, request, recipe_id=None):
         """
         Добавляет рецепт в избранное.
         """
         data, status_code = self.add_recipe(
-            request, id, FavoriteRecipe, RecipeFavoriteSerializer
+            request, recipe_id, FavoriteRecipe, RecipeFavoriteSerializer
         )
         return Response(data, status=status_code)
 
     @action(detail=True, methods=["delete"],
             permission_classes=[IsAuthenticated])
-    def favorite_delete(self, request, id=None):
+    def favorite_delete(self, request, recipe_id):
         """
         Удаляет рецепт из избранного.
         """
-        data, status_code = self.remove_recipe(request, id, FavoriteRecipe)
+        data, status_code = self.remove_recipe(
+            request, recipe_id, FavoriteRecipe)
         return Response(data, status=status_code)
 
 
@@ -322,20 +306,21 @@ class RecipeShoppingCartView(APIView, RecipeActionMixin):
 
     permission_classes = [IsAuthenticated]
 
-    def post(self, request, id=None):
+    def post(self, request, recipe_id):
         """
         Добавляет рецепт в список покупок.
         """
         data, status_code = self.add_recipe(
-            request, id, ShoppingCard, RecipeFavoriteSerializer
+            request, recipe_id, ShoppingCard, RecipeFavoriteSerializer
         )
         return Response(data, status=status_code)
 
-    def delete(self, request, id=None):
+    def delete(self, request, recipe_id):
         """
         Удаляет рецепт из списка покупок.
         """
-        data, status_code = self.remove_recipe(request, id, ShoppingCard)
+        data, status_code = self.remove_recipe(
+            request, recipe_id, ShoppingCard)
         return Response(data, status=status_code)
 
 
