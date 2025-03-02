@@ -5,7 +5,7 @@ from recipes.models import (FavoriteRecipe, Ingredient, Recipe,
 from rest_framework import serializers
 from rest_framework.serializers import ModelSerializer, ValidationError
 from rest_framework.validators import UniqueTogetherValidator
-from users.models import CustomUser, Subscribe
+from users.models import CustomUser
 
 from .fields import Base64ImageField
 from .mixin import SubscriptionMixin
