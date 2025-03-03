@@ -228,7 +228,7 @@ class RecipeViewSet(ModelViewSet):
         """
         recipe = serializer.save(author=self.request.user)
         recipe.short_url = generate_short_url(recipe.id)
-        recipe.save(update_fields=['short_url'])
+        recipe.save()
 
 
 class RecipeFavoriteViewSet(ModelViewSet, RecipeActionMixin):
