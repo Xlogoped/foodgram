@@ -252,6 +252,7 @@ class RecipeSerializer(serializers.ModelSerializer):
             'cooking_time',
             'short_url',
         )
+        read_only_fields = ('short_url',)
 
     def _is_related_to_user(self, obj, model):
         """
