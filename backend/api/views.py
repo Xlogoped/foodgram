@@ -213,7 +213,8 @@ class RecipeViewSet(ModelViewSet):
     Также поддерживает фильтрацию по автору,
     тегам, избранному и списку покупок.
     """
-    queryset = Recipe.objects.select_related('author').prefetch_related('tags')
+    queryset = Recipe.objects.select_related(
+        'author').prefetch_related('tags', 'recipe_ingredients__ingredient')
     serializer_class = RecipeSerializer
     filter_backends = (DjangoFilterBackend,)
     filterset_class = RecipeFilter
@@ -227,15 +228,7 @@ class RecipeViewSet(ModelViewSet):
         """
         recipe = serializer.save(author=self.request.user)
         recipe.short_url = generate_short_url(recipe.id)
-        recipe.save()
-
-    def destroy(self, request, *args, **kwargs):
-        """
-        Удаляет рецепт. Только автор рецепта может его удалить.
-        """
-        instance = self.get_object()
-        self.perform_destroy(instance)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        recipe.save(update_fields=['short_url'])
 
 
 class RecipeFavoriteViewSet(ModelViewSet, RecipeActionMixin):
