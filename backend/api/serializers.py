@@ -1,7 +1,7 @@
 from django.core.validators import MaxValueValidator, MinValueValidator
 from djoser.serializers import UserCreateSerializer, UserSerializer
-from recipes.models import (FavoriteRecipe, Ingredient, Recipe,
-                            RecipeIngredient, ShoppingCard, Tag)
+from recipes.models import (Ingredient, Recipe,
+                            RecipeIngredient, Tag)
 from rest_framework import serializers
 from rest_framework.serializers import ModelSerializer, ValidationError
 from rest_framework.validators import UniqueTogetherValidator
@@ -9,7 +9,6 @@ from users.models import CustomUser
 
 from .fields import Base64ImageField
 from .mixin import SubscriptionMixin
-from .utils import generate_short_url
 
 MIN_PASSWORD = 8
 
