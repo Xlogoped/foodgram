@@ -1,14 +1,16 @@
 from django.core.validators import MaxValueValidator, MinValueValidator
 from djoser.serializers import UserCreateSerializer, UserSerializer
-from recipes.models import (Ingredient, Recipe,
-                            RecipeIngredient, Tag)
 from rest_framework import serializers
 from rest_framework.serializers import ModelSerializer, ValidationError
 from rest_framework.validators import UniqueTogetherValidator
-from users.models import CustomUser
 
+from users.models import CustomUser
+from recipes.models import (Ingredient, Recipe,
+                            RecipeIngredient, Tag,
+                            ShoppingCard, FavoriteRecipe)
 from .fields import Base64ImageField
 from .mixin import SubscriptionMixin
+from .utils import generate_short_url
 
 MIN_PASSWORD = 8
 
@@ -213,16 +215,23 @@ class RecipeIngredientSerializer(serializers.ModelSerializer):
 class RecipeSerializer(serializers.ModelSerializer):
     """
     Сериализатор для рецептов.
+    Включает информацию об ингредиентах, тегах, авторе, а также
+    поля для проверки, добавлен ли рецепт в избранное или список покупок.
     """
 
     ingredients = RecipeIngredientSerializer(
-        many=True, source='recipe_ingredients', read_only=True
+        many=True,
+        source='recipe_ingredients',
+        read_only=True
     )
     author = CustomUserSerializer(read_only=True)
     tags = TagSerializer(many=True, read_only=True)
     is_favorited = serializers.SerializerMethodField()
     is_in_shopping_cart = serializers.SerializerMethodField()
-    image = Base64ImageField(required=True, allow_null=True)
+    image = Base64ImageField(
+        required=True,
+        allow_null=True,
+    )
     cooking_time = serializers.IntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(999)]
     )
@@ -231,96 +240,142 @@ class RecipeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Recipe
         fields = (
-            'id', 'tags', 'author', 'ingredients', 'is_favorited',
-            'is_in_shopping_cart', 'name', 'image', 'text',
-            'cooking_time', 'short_url'
+            'id',
+            'tags',
+            'author',
+            'ingredients',
+            'is_favorited',
+            'is_in_shopping_cart',
+            'name',
+            'image',
+            'text',
+            'cooking_time',
+            'short_url',
         )
 
-    def validate_ingredients(self, ingredients_data):
+    def _is_related_to_user(self, obj, model):
         """
-        Проверяет, что список ингредиентов не пуст
-        и содержит уникальные ингредиенты.
+        Вспомогательный метод для проверки, связан ли рецепт с пользователем
+        через указанную модель (например, избранное или список покупок).
+        """
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return model.objects.filter(
+                recipe=obj,
+                user=request.user
+            ).exists()
+        return False
+
+    def get_is_favorited(self, obj):
+        """ Проверяет, добавлен ли рецепт в избранное пользователем. """
+        return self._is_related_to_user(obj, FavoriteRecipe)
+
+    def get_is_in_shopping_cart(self, obj):
+        """ Проверяет, добавлен ли рецепт в список покупок пользователем. """
+        return self._is_related_to_user(obj, ShoppingCard)
+
+    def get_short_url(self, obj):
+        """ Генерирует короткую ссылку для рецепта на лету. """
+        return generate_short_url(obj.id)
+
+    def validate_ingredients(self, ingredients_data: list) -> list:
+        """
+        Валидирует список ингредиентов.
+        Оптимизировано для предотвращения лишних запросов в БД.
         """
         if not ingredients_data:
-            raise serializers.ValidationError(
-                {'ingredients': 'Добавьте хотя бы один ингредиент!'})
+            raise serializers.ValidationError({
+                'ingredients': 'Добавьте хотя бы один ингредиент!'
+            })
 
-        seen_ingredients = set()
-        ingredient_ids = []
+        ingredient_ids = [ingredient['id'] for ingredient in ingredients_data]
+        ingredients = Ingredient.objects.filter(id__in=ingredient_ids)
 
-        for ingredient in ingredients_data:
-            ingredient_id = ingredient.get('id')
-            if ingredient_id is None:
-                raise serializers.ValidationError(
-                    {'ingredients': 'Ингредиент должен содержать ID!'})
+        ingredients_by_id = {
+            ingredient.id: ingredient for ingredient in ingredients}
+        ingredient_ids_set = set(ingredient_ids)
 
-            if ingredient_id in seen_ingredients:
-                raise serializers.ValidationError(
-                    {'ingredients': 'Ингредиенты должны быть уникальными!'})
+        if len(ingredients_by_id) != len(ingredient_ids_set):
+            raise serializers.ValidationError({
+                'ingredients': 'Некоторые ингредиенты не существуют!'
+            })
 
-            seen_ingredients.add(ingredient_id)
-            ingredient_ids.append(ingredient_id)
+        seen_ingredient_ids = set()
+        for ingredient_data in ingredients_data:
+            ingredient_id = ingredient_data.get('id')
 
-            amount = ingredient.get('amount')
-            if not isinstance(amount, int) or amount < 1:
-                raise serializers.ValidationError(
-                    {'ingredients': 'Количество должно быть числом ≥ 1!'})
+            if ingredient_id in seen_ingredient_ids:
+                raise serializers.ValidationError({
+                    'ingredients': 'Ингредиенты должны быть уникальными!'
+                })
+            seen_ingredient_ids.add(ingredient_id)
 
-        existing_ingredients = Ingredient.objects.filter(id__in=ingredient_ids)
-        existing_ingredient_ids = {
-            ingredient.id for ingredient in existing_ingredients}
+            amount = ingredient_data.get('amount')
+            try:
+                amount = int(amount)
+            except (ValueError, TypeError):
+                raise serializers.ValidationError({
+                    'ingredients': 'Количество должно быть числом!'
+                })
+            if amount < 1:
+                raise serializers.ValidationError({
+                    'ingredients': 'Количество должно быть больше или равно 1!'
+                })
 
-        if existing_ingredient_ids != seen_ingredients:
-            raise serializers.ValidationError(
-                {'ingredients': 'Некоторые ингредиенты не существуют!'})
+            ingredient_data['ingredient_obj'] = ingredients_by_id[
+                ingredient_id]
 
         return ingredients_data
 
-    def validate_tags(self, tags_data):
+    def validate_tags(self, tags_data: list) -> list:
         """
-        Проверяет, что список тегов не пуст и содержит
-        уникальные существующие теги.
+        Валидирует список тегов.
         """
         if not tags_data:
-            raise serializers.ValidationError(
-                {'tags': 'Добавьте хотя бы один тег!'})
+            raise serializers.ValidationError({
+                'tags': 'Добавьте хотя бы один тег!'
+            })
 
-        tag_ids = {tag.id for tag in tags_data}
+        tag_ids = set(tags_data)
+        tags = Tag.objects.filter(id__in=tag_ids)
 
-        existing_tags = Tag.objects.filter(id__in=tag_ids)
-        existing_tag_ids = {tag.id for tag in existing_tags}
+        tags_by_id = {tag.id: tag for tag in tags}
 
-        if tag_ids != existing_tag_ids:
-            raise serializers.ValidationError(
-                {'tags': 'Некоторые теги не существуют!'})
+        if len(tags_by_id) != len(tag_ids):
+            raise serializers.ValidationError({
+                'tags': 'Некоторые теги не существуют!'
+            })
 
-        return list(existing_tags)
+        return list(tags_by_id.keys())
 
     def create_recipe_ingredients(self, recipe, ingredients):
-        """Создаёт объекты связи ингредиентов с рецептом."""
-        recipe_ingredients = [
-            RecipeIngredient(
+        """ Создаёт связь рецепта с ингредиентами """
+        recipe_ingredients = []
+        for ingredient_data in ingredients:
+            ingredient_obj = ingredient_data['ingredient_obj']
+            amount = ingredient_data.get('amount')
+            recipe_ingredients.append(RecipeIngredient(
                 recipe=recipe,
-                ingredient=Ingredient.objects.get(
-                    id=ingredient['id']), amount=ingredient['amount'])
-            for ingredient in ingredients
-        ]
+                amount=amount,
+                ingredient=ingredient_obj,
+            ))
         RecipeIngredient.objects.bulk_create(recipe_ingredients)
 
     def create(self, validated_data):
-        """Создает новый рецепт, связывая его с ингредиентами и тегами."""
+        """ Создает новый рецепт на основе валидированных данных. """
         tags = validated_data.pop('tags', [])
         ingredients = validated_data.pop('ingredients', [])
 
         recipe = Recipe.objects.create(**validated_data)
-        if tags:
-            recipe.tags.set(tags)
+        recipe.tags.set(tags)
 
         self.create_recipe_ingredients(recipe, ingredients)
         return recipe
 
     def update(self, instance, validated_data):
-        """Обновляет существующий рецепт."""
+        """ Обновляет существующий рецепт на основе валидированных данных. """
+        instance = super().update(instance, validated_data)
+
         if 'ingredients' in validated_data:
             ingredients = validated_data.pop('ingredients')
             RecipeIngredient.objects.filter(recipe=instance).delete()
@@ -330,7 +385,7 @@ class RecipeSerializer(serializers.ModelSerializer):
             tags = validated_data.pop('tags')
             instance.tags.set(tags)
 
-        return super().update(instance, validated_data)
+        return instance
 
 
 class RecipeFavoriteSerializer(serializers.ModelSerializer):
