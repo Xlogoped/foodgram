@@ -67,3 +67,6 @@ Recipe API
     docker push <username>/foodgram_frontend
     docker push <username>/foodgram_backend
     docker push <username>/foodgram_gateway
+
+ссылка на сайт https://pilot.hopto.org/recipes
+Автор пректа: Григорий Богданов
