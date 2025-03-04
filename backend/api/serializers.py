@@ -10,7 +10,7 @@ from recipes.models import (Ingredient, Recipe,
                             ShoppingCard, FavoriteRecipe)
 from .fields import Base64ImageField
 from .mixin import SubscriptionMixin
-from .utils import generate_short_url
+# from .utils import generate_short_url
 
 MIN_PASSWORD = 8
 
