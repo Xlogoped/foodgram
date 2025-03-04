@@ -222,10 +222,14 @@ class RecipeSerializer(serializers.ModelSerializer):
     ingredients = RecipeIngredientSerializer(
         many=True,
         source='recipe_ingredients',
-        read_only=True
+        read_only=False
     )
     author = CustomUserSerializer(read_only=True)
     tags = TagSerializer(many=True, read_only=True)
+    tags_ids = serializers.PrimaryKeyRelatedField(
+        queryset=Tag.objects.all(),
+        many=True, write_only=True
+    )
     is_favorited = serializers.SerializerMethodField()
     is_in_shopping_cart = serializers.SerializerMethodField()
     image = Base64ImageField(
@@ -242,6 +246,7 @@ class RecipeSerializer(serializers.ModelSerializer):
         fields = (
             'id',
             'tags',
+            'tags_ids',
             'author',
             'ingredients',
             'is_favorited',
@@ -364,8 +369,8 @@ class RecipeSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         """ Создает новый рецепт на основе валидированных данных. """
-        tags = validated_data.pop('tags', [])
-        ingredients = validated_data.pop('ingredients', [])
+        tags = validated_data.pop('tags_ids', [])
+        ingredients = self.initial_data.get('ingredients', [])
 
         recipe = Recipe.objects.create(**validated_data)
         recipe.tags.set(tags)
@@ -375,16 +380,17 @@ class RecipeSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         """ Обновляет существующий рецепт на основе валидированных данных. """
+        tags = validated_data.pop('tags_ids', None)
+        ingredients = self.initial_data.get('ingredients', [])
+
         instance = super().update(instance, validated_data)
 
-        if 'ingredients' in validated_data:
-            ingredients = validated_data.pop('ingredients')
+        if tags is not None:
+            instance.tags.set(tags)
+
+        if ingredients:
             RecipeIngredient.objects.filter(recipe=instance).delete()
             self.create_recipe_ingredients(instance, ingredients)
-
-        if 'tags' in validated_data:
-            tags = validated_data.pop('tags')
-            instance.tags.set(tags)
 
         return instance
 
