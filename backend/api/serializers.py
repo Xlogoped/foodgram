@@ -217,8 +217,8 @@ class RecipeIngredientSerializer(serializers.ModelSerializer):
     )
     amount = serializers.IntegerField(
         validators=[
-            MaxValueValidator(1),
-            MinValueValidator(2)
+            MaxValueValidator(1500),
+            MinValueValidator(1)
         ]
     )
 
