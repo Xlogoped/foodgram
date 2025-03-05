@@ -22,7 +22,7 @@ from .pagination import CustomPagination
 from .permissions import IsAuthorOrReadOnly
 from .serializers import (AvatarSerializer, ChangePasswordSerializer,
                           CustomUserCreateSerializer, CustomUserSerializer,
-                          IngredientSerializer, RecipeFavoriteSerializer,
+                          IngredientSerializer,
                           RecipeSerializer, SubscriptionSerializer,
                           TagSerializer, FavoriteRecipeSerializer,
                           GetRecipeSerializer, ShoppingCardRecipeSerializer)
