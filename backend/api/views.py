@@ -214,7 +214,7 @@ class RecipeViewSet(ModelViewSet):
     permission_classes = [IsAuthenticatedOrReadOnly, IsAuthorOrReadOnly]
     pagination_class = CustomPagination
 
-    def perform_create(self):
+    def get_serializer_class(self):
         """
         Создает рецепт и автоматически назначает текущего пользователя автором.
         """
