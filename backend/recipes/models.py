@@ -46,8 +46,15 @@ class Ingredient(models.Model):
         verbose_name_plural = 'Ингредиенты'
         ordering = ('name',)
 
-    def __str__(self):
-        return self.name
+        constraints = (
+            models.UniqueConstraint(
+                fields=('name', 'measurement_unit',),
+                name='unique_name_measurement_unit'
+            ),
+        )
+
+    def __str__(self) -> str:
+        return f"""{self.name}, {self.measurement_unit}"""
 
 
 class Recipe(models.Model):
@@ -114,57 +121,92 @@ class RecipeIngredient(models.Model):
         return f'{self.recipe}, {self.ingredient}'
 
 
-class FavoriteRecipe(models.Model):
-    recipe = models.ForeignKey(
-        Recipe,
-        on_delete=models.CASCADE,
-        verbose_name='Рецепт',
-        related_name='favorited_by'
-    )
+class FavouriteAndShopping(models.Model):
+    """Модель для избранных рецептов и списка покупок."""
+
     user = models.ForeignKey(
         CustomUser,
-        on_delete=models.CASCADE,
         verbose_name='Пользователь',
-        related_name='favorite_recipes'
+        on_delete=models.CASCADE
+    )
+    recipe = models.ForeignKey(
+        to=Recipe,
+        verbose_name='Избранный рецепт',
+        on_delete=models.CASCADE
     )
 
     class Meta:
+        abstract = True
+        ordering = ('user',)
+
+
+class FavoriteRecipe(FavouriteAndShopping):
+    """Модель для избранных рецептов."""
+
+    class Meta(FavouriteAndShopping.Meta):
+        default_related_name = 'favourites'
         verbose_name = 'Избранный рецепт'
         verbose_name_plural = 'Избранные рецепты'
-        constraints = [
-            UniqueConstraint(
-                fields=['recipe', 'user'],
-                name='unique_favorite_recipe'
-            )
-        ]
+        constraints = (
+            models.UniqueConstraint(
+                fields=('user', 'recipe'),
+                name='unique_favourite_recipe',
+            ),
+        )
 
-    def __str__(self):
-        return f'{self.recipe} {self.user.username}'
+    def __str__(self) -> str:
+        return (
+            f'{self.user}, {self.recipe}'
+        )
 
 
-class ShoppingCard(models.Model):
+class ShoppingCard(FavouriteAndShopping):
+    """Модель для хранения списка покупок."""
+
+    class Meta(FavouriteAndShopping.Meta):
+        default_related_name = 'shopping_lists'
+        verbose_name = 'Список покупок'
+        verbose_name_plural = 'Списки покупок'
+        constraints = (
+            models.UniqueConstraint(
+                fields=('user', 'recipe'),
+                name='unique_shopping_list_user',
+            ),
+        )
+
+    def __str__(self) -> str:
+        return (
+            f'{self.user}, {self.recipe}'
+        )
+
+
+class RecipeTag(models.Model):
+    """Модель для связи рецепта и тега."""
+
     recipe = models.ForeignKey(
-        Recipe,
-        on_delete=models.CASCADE,
+        to=Recipe,
         verbose_name='Рецепт',
-        related_name='shopping_cards'
-    )
-    user = models.ForeignKey(
-        CustomUser,
         on_delete=models.CASCADE,
-        verbose_name='Пользователь',
-        related_name='shopping_cards'
+    )
+    tag = models.ForeignKey(
+        to=Tag,
+        verbose_name='Тег',
+        on_delete=models.CASCADE,
     )
 
     class Meta:
-        verbose_name = 'Список покупок'
-        verbose_name_plural = 'Списоки покупок'
-        constraints = [
-            UniqueConstraint(
-                fields=['recipe', 'user'],
-                name='shoping_card'
-            )
-        ]
+        default_related_name = 'recipe_tags'
+        verbose_name = 'Рецепт и тег'
+        verbose_name_plural = 'Рецепт и тег'
+        ordering = ('recipe',)
+        constraints = (
+            models.UniqueConstraint(
+                fields=('recipe', 'tag',),
+                name='unique_recipe_tag',
+            ),
+        )
 
-    def __str__(self):
-        return f'{self.recipe} {self.user.username}'
+    def __str__(self) -> str:
+        return (
+            f'{self.recipe}, {self.tag}.'
+        )

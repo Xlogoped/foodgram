@@ -3,8 +3,8 @@ from rest_framework import routers
 
 from .views import (CustomUserViewSet, DownloadShoppingCartView,
                     IngredientViewSet, RecipeFavoriteViewSet,
-                    RecipeShoppingCartView, RecipeShortLinkView,
-                    RecipeShortURLView, RecipeViewSet, TagViewSet)
+                    RecipeShoppingCartView,
+                    RecipeViewSet, TagViewSet)
 
 router = routers.DefaultRouter()
 router.register(r'tags', TagViewSet)
@@ -34,18 +34,8 @@ urlpatterns = [
         name='recipe_shopping_cart'
     ),
     path(
-        'recipes/<int:recipe_id>/get-link/',
-        RecipeShortURLView.as_view(),
-        name='recipe-get-link'
-    ),
-    path(
-        'recipes/short-link/<str:token>/',
-        RecipeShortLinkView.as_view(),
-        name='recipe-short-link'
-    ),
-    path(
         'subscriptions/',
-        CustomUserViewSet.as_view({'get': 'subscriptions_list'}),
+        CustomUserViewSet.as_view({'get': 'subscriptions'}),
         name='user-subscriptions-list'
     ),
     path(

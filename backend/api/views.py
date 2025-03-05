@@ -1,5 +1,3 @@
-from http import HTTPStatus
-
 from django.contrib.auth import update_session_auth_hash
 from django.db.models import Sum
 from django.http import HttpResponse
@@ -9,7 +7,8 @@ from rest_framework import filters, status
 from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import (AllowAny, IsAuthenticated,
-                                        IsAuthenticatedOrReadOnly)
+                                        IsAuthenticatedOrReadOnly,
+                                        SAFE_METHODS)
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
@@ -25,8 +24,8 @@ from .serializers import (AvatarSerializer, ChangePasswordSerializer,
                           CustomUserCreateSerializer, CustomUserSerializer,
                           IngredientSerializer, RecipeFavoriteSerializer,
                           RecipeSerializer, SubscriptionSerializer,
-                          TagSerializer)
-from .utils import generate_short_url, get_recipe_id_from_short_url
+                          TagSerializer, FavoriteRecipeSerializer,
+                          GetRecipeSerializer, ShoppingCardRecipeSerializer)
 
 
 class CustomUserViewSet(UserViewSet):
@@ -65,27 +64,23 @@ class CustomUserViewSet(UserViewSet):
 
     @action(
         detail=False, methods=["get"], permission_classes=[IsAuthenticated])
-    def subscriptions_list(self, request):
+    def subscriptions(self, request):
         """
         Возвращает список пользователей, на которых подписан пользователь.
         """
-        subscribe_queryset = Subscribe.objects.filter(
-            subscriber=self.request.user)
-        if not subscribe_queryset.exists():
-            return Response([], status=status.HTTP_200_OK)
-
-        subscribed_users = CustomUser.objects.filter(
-            id__in=subscribe_queryset.values_list("subscribed_to", flat=True)
+        user = self.request.user
+        subscribes = CustomUser.objects.filter(following__user=user)
+        paginator = CustomPagination()
+        result_pages = paginator.paginate_queryset(
+            queryset=subscribes,
+            request=request
         )
-
-        recipes_limit = request.query_params.get("recipes_limit")
         serializer = SubscriptionSerializer(
-            subscribed_users,
-            many=True,
-            context={"recipes_limit": recipes_limit, "request": request},
+            result_pages,
+            context={'request': request},
+            many=True
         )
-
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        return paginator.get_paginated_response(serializer.data)
 
     @action(
         detail=True,
@@ -213,22 +208,19 @@ class RecipeViewSet(ModelViewSet):
     Также поддерживает фильтрацию по автору,
     тегам, избранному и списку покупок.
     """
-    queryset = Recipe.objects.select_related(
-        'author').prefetch_related('tags', 'recipe_ingredients__ingredient')
-    serializer_class = RecipeSerializer
+    queryset = Recipe.objects.all()
     filter_backends = (DjangoFilterBackend,)
     filterset_class = RecipeFilter
     permission_classes = [IsAuthenticatedOrReadOnly, IsAuthorOrReadOnly]
     pagination_class = CustomPagination
 
-    def perform_create(self, serializer):
+    def perform_create(self):
         """
         Создает рецепт и автоматически назначает текущего пользователя автором.
-        Также генерирует короткую ссылку для рецепта.
         """
-        recipe = serializer.save(author=self.request.user)
-        recipe.short_url = generate_short_url(recipe.id)
-        recipe.save()
+        if self.request.method in SAFE_METHODS:
+            return GetRecipeSerializer
+        return RecipeSerializer
 
 
 class RecipeFavoriteViewSet(ModelViewSet, RecipeActionMixin):
@@ -242,10 +234,13 @@ class RecipeFavoriteViewSet(ModelViewSet, RecipeActionMixin):
         """
         Добавляет рецепт в избранное.
         """
-        data, status_code = self.add_recipe(
-            request, recipe_id, FavoriteRecipe, RecipeFavoriteSerializer
+        return self.add_recipe(
+            request=request,
+            id=recipe_id,
+            model=Recipe,
+            rel_model=FavoriteRecipe,
+            serializer_class=FavoriteRecipeSerializer
         )
-        return Response(data, status=status_code)
 
     @action(detail=True, methods=["delete"],
             permission_classes=[IsAuthenticated])
@@ -303,10 +298,13 @@ class RecipeShoppingCartView(APIView, RecipeActionMixin):
         """
         Добавляет рецепт в список покупок.
         """
-        data, status_code = self.add_recipe(
-            request, recipe_id, ShoppingCard, RecipeFavoriteSerializer
+        return self.add_recipe(
+            request=request,
+            id=recipe_id,
+            model=Recipe,
+            rel_model=ShoppingCard,
+            serializer_class=ShoppingCardRecipeSerializer
         )
-        return Response(data, status=status_code)
 
     def delete(self, request, recipe_id):
         """
@@ -315,46 +313,3 @@ class RecipeShoppingCartView(APIView, RecipeActionMixin):
         data, status_code = self.remove_recipe(
             request, recipe_id, ShoppingCard)
         return Response(data, status=status_code)
-
-
-class RecipeShortURLView(APIView):
-    """
-    APIView для генерации короткой ссылки на рецепт.
-    """
-
-    def get(self, request, recipe_id):
-        """
-        Генерирует короткую ссылку для рецепта и возвращает его данные.
-        """
-
-        recipe = get_object_or_404(Recipe, id=recipe_id)
-
-        serializer = RecipeSerializer(recipe, context={'request': request})
-
-        return Response({
-            "short_url": serializer.data.get('short_url'),
-            **serializer.data,
-        }, status=HTTPStatus.OK)
-
-
-class RecipeShortLinkView(APIView):
-    """
-    APIView для обработки короткой ссылки на рецепт.
-    """
-
-    def get(self, request, token):
-        """
-        Возвращает информацию о рецепте по короткой ссылке.
-        """
-        recipe_id = get_recipe_id_from_short_url(token)
-        if not recipe_id:
-            return Response(
-                {"error": "Ссылка недействительна или истекла"},
-                status=HTTPStatus.NOT_FOUND
-            )
-
-        recipe = get_object_or_404(Recipe, id=recipe_id)
-
-        serializer = RecipeSerializer(recipe, context={'request': request})
-
-        return Response(serializer.data, status=HTTPStatus.OK)
