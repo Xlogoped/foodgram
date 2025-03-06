@@ -242,7 +242,7 @@ class GetRecipeSerializer(ModelSerializer):
     )
     ingredients = GetRecipeIngredientsSerializer(
         many=True,
-        source='recipes_ingredients'
+        source='recipe_ingredients'
     )
     is_favorited = serializers.SerializerMethodField(
         method_name='get_is_favorited'
