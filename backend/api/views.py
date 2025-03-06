@@ -301,8 +301,7 @@ class RecipeShoppingCartView(APIView, RecipeActionMixin):
         return self.add_recipe(
             request=request,
             id=recipe_id,
-            model=Recipe,
-            rel_model=ShoppingCard,
+            model=ShoppingCard,
             serializer_class=ShoppingCardRecipeSerializer
         )
 
