@@ -144,7 +144,7 @@ class FavoriteRecipe(FavouriteAndShopping):
     """Модель для избранных рецептов."""
 
     class Meta(FavouriteAndShopping.Meta):
-        default_related_name = 'favourites'
+        default_related_name = 'favorites'
         verbose_name = 'Избранный рецепт'
         verbose_name_plural = 'Избранные рецепты'
         constraints = (
