@@ -269,22 +269,21 @@ class GetRecipeSerializer(ModelSerializer):
 
     def check_is_favorited_or_in_shopping_list(self, obj, related_manager):
         request = self.context.get('request')
-        return (
-            request
-            and request.user.is_authenticated
-            and related_manager.filter(recipe=obj).exists()
-        )
+
+        if not request or not request.user.is_authenticated:
+            return False
+        return related_manager.filter(recipe=obj).exists()
 
     def get_is_favorited(self, obj):
+        user = self.context['request'].user
         return self.check_is_favorited_or_in_shopping_list(
-            obj,
-            self.context['request'].user.favorites
+            obj, user.favorites
         )
 
     def get_is_in_shopping_cart(self, obj):
+        user = self.context['request'].user
         return self.check_is_favorited_or_in_shopping_list(
-            obj,
-            self.context['request'].user.shopping_lists
+            obj, user.shopping_lists
         )
 
 
