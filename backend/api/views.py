@@ -69,7 +69,7 @@ class CustomUserViewSet(UserViewSet):
         Возвращает список пользователей, на которых подписан пользователь.
         """
         user = self.request.user
-        subscribes = CustomUser.objects.filter(following__user=user)
+        subscribes = CustomUser.objects.filter(subscribers__subscriber=user)
         paginator = CustomPagination()
         result_pages = paginator.paginate_queryset(
             queryset=subscribes,
