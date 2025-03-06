@@ -237,8 +237,7 @@ class RecipeFavoriteViewSet(ModelViewSet, RecipeActionMixin):
         return self.add_recipe(
             request=request,
             id=recipe_id,
-            model=Recipe,
-            # rel_model=FavoriteRecipe,
+            model=FavoriteRecipe,
             serializer_class=FavoriteRecipeSerializer
         )
 

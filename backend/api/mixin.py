@@ -19,9 +19,12 @@ class RecipeActionMixin:
         """
         recipe = get_object_or_404(Recipe, pk=id)
         user = request.user
-        if model.objects.filter(favorites=recipe, user=user).exists():
+
+        # Исправлено: model.objects.filter(recipe=recipe, user=user)
+        if model.objects.filter(recipe=recipe, user=user).exists():
             return Response(status=status.HTTP_400_BAD_REQUEST)
-        model.objects.create(favorites=recipe, user=user)
+
+        model.objects.create(recipe=recipe, user=user)  # Исправлено
         serializer = serializer_class(recipe)
         return serializer.data, status.HTTP_201_CREATED
 
