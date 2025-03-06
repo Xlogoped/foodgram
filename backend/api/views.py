@@ -266,7 +266,7 @@ class DownloadShoppingCartView(APIView):
 
         ingredients_data = (
             RecipeIngredient.objects
-            .filter(recipe__shoppingcard__user=user)
+            .filter(recipe__sshopping_lists__user=user)
             .values(
                 'ingredient__name',
                 'ingredient__measurement_unit'
