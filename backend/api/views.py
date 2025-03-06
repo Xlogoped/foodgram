@@ -234,12 +234,13 @@ class RecipeFavoriteViewSet(ModelViewSet, RecipeActionMixin):
         """
         Добавляет рецепт в избранное.
         """
-        return self.add_recipe(
+        data, status_code = self.add_recipe(
             request=request,
             id=recipe_id,
             model=FavoriteRecipe,
             serializer_class=FavoriteRecipeSerializer
         )
+        return Response(data, status=status_code)
 
     @action(detail=True, methods=["delete"],
             permission_classes=[IsAuthenticated])
