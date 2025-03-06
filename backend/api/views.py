@@ -298,12 +298,13 @@ class RecipeShoppingCartView(APIView, RecipeActionMixin):
         """
         Добавляет рецепт в список покупок.
         """
-        return self.add_recipe(
+        data, status_code = self.add_recipe(
             request=request,
             id=recipe_id,
             model=ShoppingCard,
             serializer_class=ShoppingCardRecipeSerializer
         )
+        return Response(data, status=status_code)
 
     def delete(self, request, recipe_id):
         """
