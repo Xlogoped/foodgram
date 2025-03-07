@@ -2,6 +2,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.db.models import Sum
 from django.http import HttpResponse
 from django_filters.rest_framework import DjangoFilterBackend
+from django.shortcuts import redirect
 from itsdangerous import (
     URLSafeTimedSerializer as Serializer,
     SignatureExpired,
@@ -10,7 +11,7 @@ from itsdangerous import (
 from djoser.views import UserViewSet
 from rest_framework import filters, status
 from rest_framework.decorators import action
-from rest_framework.generics import get_object_or_404, redirect
+from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import (AllowAny, IsAuthenticated,
                                         IsAuthenticatedOrReadOnly,
                                         SAFE_METHODS)
