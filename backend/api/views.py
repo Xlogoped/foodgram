@@ -3,7 +3,7 @@ from django.db.models import Sum
 from django.http import HttpResponse
 from django_filters.rest_framework import DjangoFilterBackend
 from itsdangerous import (
-    TimedJSONWebSignatureSerializer as Serializer,
+    URLSafeTimedSerializer as Serializer,
     SignatureExpired,
     BadSignature,
 )
