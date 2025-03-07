@@ -25,6 +25,7 @@ from recipes.models import (FavoriteRecipe, Ingredient, Recipe,
 from users.models import CustomUser, Subscribe
 from .filters import IngredientFilterBackend, RecipeFilter
 from .mixin import RecipeActionMixin
+from .utils import generate_secure_temp_link
 from .pagination import CustomPagination
 from .permissions import IsAuthorOrReadOnly
 from .serializers import (AvatarSerializer, ChangePasswordSerializer,
@@ -320,6 +321,16 @@ class RecipeShoppingCartView(APIView, RecipeActionMixin):
         data, status_code = self.remove_recipe(
             request, recipe_id, ShoppingCard)
         return Response(data, status=status_code)
+
+
+class GenerateTempLinkView(APIView):
+    """
+    Генерирует временную ссылку для рецепта.
+    """
+
+    def get(self, request, recipe_id):
+        temp_link = generate_secure_temp_link(recipe_id)
+        return Response({"temp_link": temp_link}, status=status.HTTP_200_OK)
 
 
 class TempLinkRedirectView(APIView):
