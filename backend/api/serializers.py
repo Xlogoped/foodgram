@@ -123,6 +123,7 @@ class SubscriptionSerializer(ModelSerializer, SubscriptionMixin):
     """
     Сериализатор для отображения информации о подписке на пользователя.
     """
+    is_subscribed = serializers.SerializerMethodField()
     recipes_count = serializers.ReadOnlyField(
         source='recipes.count',
     )
