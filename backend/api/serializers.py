@@ -150,7 +150,7 @@ class SubscriptionSerializer(ModelSerializer, SubscriptionMixin):
         if not request or not request.user.is_authenticated:
             return False
         limit = request.query_params.get('recipes_limit')
-        recipes = obj.recipes.all()
+        recipes = obj.recipe_set.all()
         if limit:
             try:
                 recipes = recipes[:int(limit)]
