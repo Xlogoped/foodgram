@@ -7,7 +7,6 @@ from itsdangerous import (
     SignatureExpired,
     BadSignature,
 )
-                                                             
 from djoser.views import UserViewSet
 from rest_framework import filters, status
 from rest_framework.decorators import action
