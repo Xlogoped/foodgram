@@ -2,10 +2,16 @@ from django.contrib.auth import update_session_auth_hash
 from django.db.models import Sum
 from django.http import HttpResponse
 from django_filters.rest_framework import DjangoFilterBackend
+from itsdangerous import (
+    TimedJSONWebSignatureSerializer as Serializer,
+    SignatureExpired,
+    BadSignature,
+)
+                                                             
 from djoser.views import UserViewSet
 from rest_framework import filters, status
 from rest_framework.decorators import action
-from rest_framework.generics import get_object_or_404
+from rest_framework.generics import get_object_or_404, redirect
 from rest_framework.permissions import (AllowAny, IsAuthenticated,
                                         IsAuthenticatedOrReadOnly,
                                         SAFE_METHODS)
@@ -13,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 
+from django.conf import settings
 from recipes.models import (FavoriteRecipe, Ingredient, Recipe,
                             RecipeIngredient, ShoppingCard, Tag)
 from users.models import CustomUser, Subscribe
@@ -313,3 +320,23 @@ class RecipeShoppingCartView(APIView, RecipeActionMixin):
         data, status_code = self.remove_recipe(
             request, recipe_id, ShoppingCard)
         return Response(data, status=status_code)
+
+
+class TempLinkRedirectView(APIView):
+    """
+    Обрабатывает временные ссылки и перенаправляет на страницу рецепта.
+    """
+
+    def get(self, request, token):
+        s = Serializer(settings.SECRET_KEY)
+        try:
+            data = s.loads(token)
+            recipe_id = data.get("recipe_id")
+        except SignatureExpired:
+            return Response(
+                {"error": "Срок действия ссылки истёк."}, status=400)
+        except BadSignature:
+            return Response({"error": "Недействительная ссылка."}, status=400)
+
+        recipe = get_object_or_404(Recipe, id=recipe_id)
+        return redirect(f"https://pilot.hopto.org/recipes/{recipe.id}")

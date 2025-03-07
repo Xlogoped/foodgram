@@ -10,6 +10,7 @@ from recipes.models import (Ingredient, Recipe,
                             RecipeTag)
 from .fields import Base64ImageField
 from .mixin import SubscriptionMixin
+from .utils import generate_secure_temp_link
 
 MIN_PASSWORD = 8
 
@@ -250,6 +251,7 @@ class GetRecipeSerializer(ModelSerializer):
     is_in_shopping_cart = serializers.SerializerMethodField(
         method_name='get_is_in_shopping_cart'
     )
+    temp_link = serializers.SerializerMethodField()
     image = Base64ImageField()
 
     class Meta:
@@ -265,6 +267,7 @@ class GetRecipeSerializer(ModelSerializer):
             'image',
             'text',
             'cooking_time',
+            'temp_link'
         )
 
     def check_is_favorited_or_in_shopping_list(self, obj, related_manager):
@@ -292,6 +295,10 @@ class GetRecipeSerializer(ModelSerializer):
 
         user = request.user
         return user.shopping_lists.filter(recipe=obj).exists()
+
+    def get_temp_link(self, obj):
+        """Генерирует временную ссылку для рецепта."""
+        return generate_secure_temp_link(obj.id)
 
 
 class RecipeSerializer(serializers.ModelSerializer):

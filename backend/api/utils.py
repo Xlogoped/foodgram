@@ -1,28 +1,9 @@
-from datetime import timedelta
-
+from itsdangerous import TimedJSONWebSignatureSerializer as Serializer
 from django.conf import settings
-from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 
-def generate_short_url(recipe_id):
-    """
-    Генерирует короткую ссылку для рецепта.
-    Ссылка будет действительна 1 месяц.
-    """
-    serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
-    token = serializer.dumps({'recipe_id': recipe_id})
-    return token
-
-
-def get_recipe_id_from_short_url(token):
-    """
-    Получает ID рецепта из короткой ссылки.
-    Если ссылка истекла или недействительна, возвращает None.
-    """
-    serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
-    try:
-        data = serializer.loads(
-            token, max_age=timedelta(days=30).total_seconds())
-        return data['recipe_id']
-    except (BadSignature, SignatureExpired):
-        return None
+def generate_secure_temp_link(recipe_id):
+    """Генерирует временную безопасную ссылку на рецепт."""
+    short = Serializer(settings.SECRET_KEY, expires_in=30 * 24 * 60 * 60)
+    token = short.dumps({"recipe_id": recipe_id}).decode("utf-8")
+    return f"https://pilot.hopto.org/temp-link/{token}"
