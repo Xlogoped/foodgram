@@ -57,8 +57,10 @@ urlpatterns = [
         CustomUserViewSet.as_view({'post': 'change_password'}),
         name='user-change-password'
     ),
-    path("temp-link/<str:token>/",
-         TempLinkRedirectView.as_view(), name="temp-link-redirect"),
+    path(
+        "temp-link/<str:token>/",
+        TempLinkRedirectView.as_view(),
+        name="temp-link-redirect"),
     path('', include(router.urls)),
 ]
 
