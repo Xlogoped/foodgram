@@ -1,10 +1,11 @@
+import base64
 from django.contrib.auth import update_session_auth_hash
 from django.db.models import Sum
 from django.http import HttpResponse
 from django_filters.rest_framework import DjangoFilterBackend
 from django.shortcuts import redirect
 from itsdangerous import (
-    URLSafeTimedSerializer as Serializer,
+    URLSafeTimedSerializer,
     SignatureExpired,
     BadSignature,
 )
@@ -339,9 +340,16 @@ class TempLinkRedirectView(APIView):
     """
 
     def get(self, request, token):
-        serializer = Serializer(settings.SECRET_KEY)
+        serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
+
+        # Декодируем токен обратно
         try:
-            data = serializer.loads(token, max_age=30 * 24 * 60 * 60)
+            decoded_token = base64.urlsafe_b64decode(token).decode()
+        except Exception:
+            return Response({"error": "Недействительная ссылка."}, status=400)
+
+        try:
+            data = serializer.loads(decoded_token, max_age=30 * 24 * 60 * 60)
             recipe_id = data.get("recipe_id")
         except SignatureExpired:
             return Response(
