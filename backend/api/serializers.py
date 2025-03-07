@@ -297,7 +297,6 @@ class GetRecipeSerializer(ModelSerializer):
         return user.shopping_lists.filter(recipe=obj).exists()
 
     def get_temp_link(self, obj):
-        """Генерирует временную ссылку для рецепта."""
         return generate_secure_temp_link(obj.id)
 
 

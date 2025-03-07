@@ -328,9 +328,9 @@ class TempLinkRedirectView(APIView):
     """
 
     def get(self, request, token):
-        s = Serializer(settings.SECRET_KEY)
+        serializer = Serializer(settings.SECRET_KEY)
         try:
-            data = s.loads(token)
+            data = serializer.loads(token, max_age=30 * 24 * 60 * 60)
             recipe_id = data.get("recipe_id")
         except SignatureExpired:
             return Response(
