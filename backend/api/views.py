@@ -110,28 +110,16 @@ class CustomUserViewSet(UserViewSet):
 
         subscribed_to = get_object_or_404(CustomUser, pk=user_id)
 
-        if Subscribe.objects.filter(
-            subscriber=subscriber, subscribed_to=subscribed_to
-        ).exists():
-            return Response(
-                {"detail": "Вы уже подписаны на этого пользователя."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        subscribed_to = get_object_or_404(CustomUser, pk=user_id)
-
         subscription, created = Subscribe.objects.get_or_create(
             subscriber=subscriber, subscribed_to=subscribed_to
         )
 
-        if not created:
-            serializer = CustomUserSerializer(
-                subscriber, context={"request": request})
-            return Response(serializer.data, status=status.HTTP_200_OK)
-
         serializer = CustomUserSerializer(
-            subscriber, context={"request": request})
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+            subscribed_to, context={"request": request})
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
     @action(
         detail=True,
