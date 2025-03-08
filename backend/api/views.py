@@ -121,10 +121,8 @@ class CustomUserViewSet(UserViewSet):
         Subscribe.objects.create(
             subscriber=subscriber, subscribed_to=subscribed_to)
 
-        recipes_limit = request.query_params.get("recipes_limit")
-        serializer = SubscriptionSerializer(
-            subscribed_to,
-            context={"recipes_limit": recipes_limit, "request": request},
+        serializer = CustomUserSerializer(
+            subscriber, context={"request": request}
         )
 
         return Response(serializer.data, status=status.HTTP_201_CREATED)
