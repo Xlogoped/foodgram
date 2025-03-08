@@ -334,10 +334,7 @@ class ShortLinkRedirectView(APIView):
 
     def get(self, request, short_link):
         """Перенаправляет пользователя на полную ссылку рецепта."""
-        host = request.get_host()
-        url_short_link = f'https://{host}/s/{short_link}'
+        recipe = get_object_or_404(Recipe, short_link__endswith=short_link)
 
-        recipe = get_object_or_404(Recipe, short_link=url_short_link)
-        original_url = f'https://{host}/recipes/{recipe.id}'
-
+        original_url = f'https://{request.get_host()}/recipes/{recipe.id}'
         return HttpResponseRedirect(original_url)
