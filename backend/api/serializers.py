@@ -146,23 +146,21 @@ class SubscriptionSerializer(ModelSerializer, SubscriptionMixin):
         ]
 
     def get_recipes(self, obj):
-        request = self.context.get('request')
+        request = self.context.get("request")
         if not request or not request.user.is_authenticated:
-            return False
-        limit = request.query_params.get('recipes_limit')
+            return []
+
+        limit = request.query_params.get("recipes_limit")
         recipes = obj.recipe_set.all()
+
         if limit:
             try:
                 recipes = recipes[:int(limit)]
             except ValueError:
                 pass
-        serializer = RecipeFavoriteSerializer(
-            recipes,
-            many=True,
-            read_only=True,
-            context={'request': request}
-        )
-        return serializer.data
+
+        return RecipeSubscribeSerializer(
+            recipes, many=True, context={"request": request}).data
 
     def get_is_subscribed(self, obj):
         """Определяет, подписан ли текущий пользователь"""
