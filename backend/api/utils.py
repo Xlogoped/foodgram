@@ -20,5 +20,6 @@ class ShortLinkGenerator:
                 :ShortLinkGenerator.SHORT_LINK_MAX_POSTFIX]
             short_link = f"{base_url}/{short_postfix}"
 
-            if not Recipe.objects.filter(short_link__endswith=short_postfix).exists():
+            if not Recipe.objects.filter(
+                    short_link__endswith=short_postfix).exists():
                 return short_link, short_postfix
