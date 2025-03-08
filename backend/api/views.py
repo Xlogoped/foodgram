@@ -1,14 +1,8 @@
-import base64
+
 from django.contrib.auth import update_session_auth_hash
 from django.db.models import Sum
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseRedirect
 from django_filters.rest_framework import DjangoFilterBackend
-from django.shortcuts import redirect
-from itsdangerous import (
-    URLSafeTimedSerializer,
-    SignatureExpired,
-    BadSignature,
-)
 from djoser.views import UserViewSet
 from rest_framework import filters, status
 from rest_framework.decorators import action
@@ -26,7 +20,6 @@ from recipes.models import (FavoriteRecipe, Ingredient, Recipe,
 from users.models import CustomUser, Subscribe
 from .filters import IngredientFilterBackend, RecipeFilter
 from .mixin import RecipeActionMixin
-from .utils import generate_secure_temp_link
 from .pagination import CustomPagination
 from .permissions import IsAuthorOrReadOnly
 from .serializers import (AvatarSerializer, ChangePasswordSerializer,
@@ -263,28 +256,30 @@ class DownloadShoppingCartView(APIView):
         """
         Возвращает текстовый файл со списком покупок.
         """
-        user = self.request.user
+        user = request.user
 
         ingredients_data = (
             RecipeIngredient.objects
             .filter(recipe__shopping_lists__user=user)
             .values(
-                'ingredient__name',
-                'ingredient__measurement_unit'
+                "ingredient__name",
+                "ingredient__measurement_unit"
             )
-            .annotate(total_amount=Sum('amount'))
+            .annotate(total_amount=Sum("amount"))
         )
 
-        content = ""
+        content = "Список покупок:\n\n"
         for ingredient in ingredients_data:
-            name = ingredient['ingredient__name']
-            amount = ingredient['total_amount']
-            measurement_unit = ingredient['ingredient__measurement_unit']
+            name = ingredient["ingredient__name"]
+            amount = ingredient["total_amount"]
+            measurement_unit = ingredient["ingredient__measurement_unit"]
             content += f"{name}: {amount} {measurement_unit}\n"
 
-        response = HttpResponse(content, content_type='text/plain')
-        response['Content-Disposition'] = (
+        response = HttpResponse(
+            content, content_type="text/plain; charset=utf-8")
+        response["Content-Disposition"] = (
             'attachment; filename="shopping_cart.txt"')
+        response["Content-Length"] = str(len(content))
         return response
 
 
@@ -316,38 +311,17 @@ class RecipeShoppingCartView(APIView, RecipeActionMixin):
         return Response(data, status=status_code)
 
 
-class GenerateTempLinkView(APIView):
+class ShortLinkRedirectView(APIView):
     """
-    Генерирует временную ссылку для рецепта.
-    """
-
-    def get(self, request, recipe_id):
-        temp_link = generate_secure_temp_link(recipe_id)
-        return Response({"temp_link": temp_link}, status=status.HTTP_200_OK)
-
-
-class TempLinkRedirectView(APIView):
-    """
-    Обрабатывает временные ссылки и перенаправляет на страницу рецепта.
+    Обрабатывает короткие ссылки и перенаправляет на страницу рецепта.
     """
 
-    def get(self, request, token):
-        serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
+    def get(self, request, short_link):
+        """Перенаправляет пользователя на полную ссылку рецепта."""
+        host = request.get_host()
+        url_short_link = f'https://{host}/s/{short_link}'
 
-        # Декодируем токен обратно
-        try:
-            decoded_token = base64.urlsafe_b64decode(token).decode()
-        except Exception:
-            return Response({"error": "Недействительная ссылка."}, status=400)
+        recipe = get_object_or_404(Recipe, short_link=url_short_link)
+        original_url = f'https://{host}/recipes/{recipe.id}'
 
-        try:
-            data = serializer.loads(decoded_token, max_age=30 * 24 * 60 * 60)
-            recipe_id = data.get("recipe_id")
-        except SignatureExpired:
-            return Response(
-                {"error": "Срок действия ссылки истёк."}, status=400)
-        except BadSignature:
-            return Response({"error": "Недействительная ссылка."}, status=400)
-
-        recipe = get_object_or_404(Recipe, id=recipe_id)
-        return redirect(f"https://pilot.hopto.org/recipes/{recipe.id}")
+        return HttpResponseRedirect(original_url)

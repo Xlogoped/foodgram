@@ -1,11 +1,24 @@
-import base64
-from itsdangerous import URLSafeTimedSerializer as Serializer
-from django.conf import settings
+import uuid
+from recipes.models import Recipe
 
 
-def generate_secure_temp_link(recipe_id):
-    """Генерирует временную безопасную ссылку на рецепт."""
-    serializer = Serializer(settings.SECRET_KEY)
-    token = serializer.dumps({"recipe_id": recipe_id})
-    safe_token = base64.urlsafe_b64encode(token.encode()).decode()
-    return f"https://pilot.hopto.org/temp-link/{safe_token}"
+class ShortLinkGenerator:
+    """
+    Класс для генерации уникальных коротких ссылок для рецептов.
+    """
+
+    SHORT_LINK_MAX_POSTFIX = 8
+
+    @staticmethod
+    def generate_short_link(request):
+        """Генерирует уникальную короткую ссылку."""
+        host = request.get_host()
+
+        while True:
+            base_url = f'https://{host}/s'
+            short_postfix = str(uuid.uuid4()).replace(
+                '-', '')[:ShortLinkGenerator.SHORT_LINK_MAX_POSTFIX]
+            short_link = f"{base_url}/{short_postfix}"
+
+            if not Recipe.objects.filter(short_link=short_link).exists():
+                return short_link

@@ -270,31 +270,21 @@ class GetRecipeSerializer(ModelSerializer):
             'temp_link'
         )
 
-    def check_is_favorited_or_in_shopping_list(self, obj, related_manager):
-        request = self.context.get('request')
+    def check_is_favorited_or_in_shopping_list(self, obj, related_name):
+        """Проверяет, есть ли рецепт в избранном или в списке покупок."""
+        request = self.context.get("request")
 
         if not request or not request.user.is_authenticated:
             return False
 
-        return related_manager.filter(recipe=obj).exists()
+        return getattr(request.user, related_name).filter(recipe=obj).exists()
 
     def get_is_favorited(self, obj):
-        request = self.context.get('request')
-
-        if not request or not request.user.is_authenticated:
-            return False
-
-        user = request.user
-        return user.favorites.filter(recipe=obj).exists()
+        return self.check_is_favorited_or_in_shopping_list(obj, "favorites")
 
     def get_is_in_shopping_cart(self, obj):
-        request = self.context.get('request')
-
-        if not request or not request.user.is_authenticated:
-            return False
-
-        user = request.user
-        return user.shopping_lists.filter(recipe=obj).exists()
+        return self.check_is_favorited_or_in_shopping_list(
+            obj, "shopping_lists")
 
     def get_temp_link(self, obj):
         return generate_secure_temp_link(obj.id)
