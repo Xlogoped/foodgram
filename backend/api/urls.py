@@ -4,8 +4,7 @@ from rest_framework import routers
 from .views import (CustomUserViewSet, DownloadShoppingCartView,
                     IngredientViewSet, RecipeFavoriteViewSet,
                     RecipeShoppingCartView,
-                    RecipeViewSet, TagViewSet, TempLinkRedirectView,
-                    GenerateTempLinkView)
+                    RecipeViewSet, TagViewSet, ShortLinkRedirectView)
 
 router = routers.DefaultRouter()
 router.register(r'tags', TagViewSet)
@@ -58,14 +57,8 @@ urlpatterns = [
         CustomUserViewSet.as_view({'post': 'change_password'}),
         name='user-change-password'
     ),
-    path(
-        "recipes/<int:recipe_id>/get-link/",
-        GenerateTempLinkView.as_view(),
-        name="generate-temp-link"),
-    path(
-        "temp-link/<str:token>/",
-        TempLinkRedirectView.as_view(),
-        name="temp-link-redirect"),
+    path("s/<str:short_link>/",
+         ShortLinkRedirectView.as_view(), name="short-link-redirect"),
     path('', include(router.urls)),
 ]
 
