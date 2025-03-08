@@ -320,11 +320,14 @@ class GenerateShortLinkView(APIView):
         recipe = get_object_or_404(Recipe, id=recipe_id)
 
         if not recipe.short_link:
-            recipe.short_link = ShortLinkGenerator.generate_short_link(request)
+            full_link, short_postfix = ShortLinkGenerator.generate_short_link(
+                request)
+            recipe.short_link = short_postfix
             recipe.save()
+        else:
+            full_link = f'https://{request.get_host()}/s/{recipe.short_link}'
 
-        return Response(
-            {"temp_link": recipe.short_link}, status=status.HTTP_200_OK)
+        return Response({"temp_link": full_link}, status=status.HTTP_200_OK)
 
 
 class ShortLinkRedirectView(APIView):
@@ -334,7 +337,7 @@ class ShortLinkRedirectView(APIView):
 
     def get(self, request, short_link):
         """Перенаправляет пользователя на полную ссылку рецепта."""
-        recipe = get_object_or_404(Recipe, short_link__endswith=short_link)
+        recipe = get_object_or_404(Recipe, short_link=short_link)
 
-        original_url = f'https://{request.get_host()}/recipes/{recipe.id}'
-        return HttpResponseRedirect(original_url)
+        return HttpResponseRedirect(
+            f'https://{request.get_host()}/recipes/{recipe.id}')

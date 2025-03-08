@@ -13,12 +13,12 @@ class ShortLinkGenerator:
     def generate_short_link(request):
         """Генерирует уникальную короткую ссылку."""
         host = request.get_host()
+        base_url = f'https://{host}/s'
 
         while True:
-            base_url = f'https://{host}/s'
-            short_postfix = str(uuid.uuid4()).replace(
-                '-', '')[:ShortLinkGenerator.SHORT_LINK_MAX_POSTFIX]
+            short_postfix = uuid.uuid4().hex[
+                :ShortLinkGenerator.SHORT_LINK_MAX_POSTFIX]
             short_link = f"{base_url}/{short_postfix}"
 
-            if not Recipe.objects.filter(short_link=short_link).exists():
-                return short_link
+            if not Recipe.objects.filter(short_link__endswith=short_postfix).exists():
+                return short_link, short_postfix
