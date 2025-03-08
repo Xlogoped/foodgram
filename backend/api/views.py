@@ -18,6 +18,7 @@ from recipes.models import (FavoriteRecipe, Ingredient, Recipe,
 from users.models import CustomUser, Subscribe
 from .filters import IngredientFilterBackend, RecipeFilter
 from .mixin import RecipeActionMixin
+from .utils import ShortLinkGenerator
 from .pagination import CustomPagination
 from .permissions import IsAuthorOrReadOnly
 from .serializers import (AvatarSerializer, ChangePasswordSerializer,
@@ -307,6 +308,23 @@ class RecipeShoppingCartView(APIView, RecipeActionMixin):
         data, status_code = self.remove_recipe(
             request, recipe_id, ShoppingCard)
         return Response(data, status=status_code)
+
+
+class GenerateShortLinkView(APIView):
+    """
+    Генерирует короткую ссылку для рецепта.
+    """
+
+    def get(self, request, recipe_id):
+        """Создаёт короткую ссылку и возвращает её."""
+        recipe = get_object_or_404(Recipe, id=recipe_id)
+
+        if not recipe.short_link:
+            recipe.short_link = ShortLinkGenerator.generate_short_link(request)
+            recipe.save()
+
+        return Response(
+            {"temp_link": recipe.short_link}, status=status.HTTP_200_OK)
 
 
 class ShortLinkRedirectView(APIView):
