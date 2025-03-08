@@ -82,8 +82,14 @@ class Recipe(models.Model):
         Ingredient,
         through='RecipeIngredient'
     )
+    short_link = models.CharField(
+        verbose_name='Короткий URL',
+        max_length=260,
+        blank=True,
+    )
 
     class Meta:
+        default_related_name = 'recipes'
         verbose_name = 'Рецепт'
         verbose_name_plural = 'Рецепты'
         ordering = ['-id']

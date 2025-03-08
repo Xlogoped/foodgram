@@ -75,8 +75,10 @@ class CustomUserSerializer(UserSerializer, SubscriptionMixin):
 
     def get_is_subscribed(self, obj):
         """Определяет, подписан ли текущий пользователь"""
-        request = self.context.get('request')
-        return self.is_subscribed(request.user, obj) if request else False
+        request = self.context.get("request")
+        if not request or not request.user.is_authenticated:
+            return False
+        return request.user.subscriptions.filter(subscribed_to=obj).exists()
 
 
 class ChangePasswordSerializer(serializers.Serializer):
@@ -124,12 +126,8 @@ class SubscriptionSerializer(ModelSerializer, SubscriptionMixin):
     Сериализатор для отображения информации о подписке на пользователя.
     """
     is_subscribed = serializers.SerializerMethodField()
-    recipes_count = serializers.ReadOnlyField(
-        source='recipes.count',
-    )
-    recipes = serializers.SerializerMethodField(
-        method_name='get_recipes'
-    )
+    recipes_count = serializers.ReadOnlyField(source="recipes.count")
+    recipes = serializers.SerializerMethodField()
 
     class Meta:
         model = CustomUser
@@ -146,13 +144,13 @@ class SubscriptionSerializer(ModelSerializer, SubscriptionMixin):
         ]
 
     def get_recipes(self, obj):
+        """Возвращает список рецептов подписанного автора"""
         request = self.context.get("request")
         if not request or not request.user.is_authenticated:
             return []
 
         limit = request.query_params.get("recipes_limit")
-        recipes = obj.recipe_set.all()
-
+        recipes = obj.recipes.all()
         if limit:
             try:
                 recipes = recipes[:int(limit)]
@@ -160,12 +158,15 @@ class SubscriptionSerializer(ModelSerializer, SubscriptionMixin):
                 pass
 
         return RecipeSubscribeSerializer(
-            recipes, many=True, context={"request": request}).data
+            recipes, many=True, context={"request": request}
+        ).data
 
     def get_is_subscribed(self, obj):
         """Определяет, подписан ли текущий пользователь"""
-        request = self.context.get('request')
-        return self.is_subscribed(request.user, obj) if request else False
+        request = self.context.get("request")
+        if not request or not request.user.is_authenticated:
+            return False
+        return request.user.subscriptions.filter(subscribed_to=obj).exists()
 
 
 class GetRecipeIngredientsSerializer(ModelSerializer):
