@@ -118,13 +118,19 @@ class CustomUserViewSet(UserViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        Subscribe.objects.create(
-            subscriber=subscriber, subscribed_to=subscribed_to)
+        subscribed_to = get_object_or_404(CustomUser, pk=user_id)
 
-        serializer = CustomUserSerializer(
-            subscriber, context={"request": request}
+        subscription, created = Subscribe.objects.get_or_create(
+            subscriber=subscriber, subscribed_to=subscribed_to
         )
 
+        if not created:
+            serializer = CustomUserSerializer(
+                subscriber, context={"request": request})
+            return Response(serializer.data, status=status.HTTP_200_OK)
+
+        serializer = CustomUserSerializer(
+            subscriber, context={"request": request})
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @action(
