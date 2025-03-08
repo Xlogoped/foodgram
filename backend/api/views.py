@@ -341,4 +341,3 @@ class ShortLinkRedirectView(APIView):
 
         return HttpResponseRedirect(
             f'https://{request.get_host()}/recipes/{recipe.id}')
-
