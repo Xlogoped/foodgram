@@ -72,13 +72,14 @@ class CustomUserSerializer(UserSerializer, SubscriptionMixin):
             'avatar',
         ]
 
-    def get_subscribe_status(self, author):
-        """Проверяет подписку пользователя."""
-        user = self.context.get('request').user
-        return (
-            user.is_authenticated
-            and user.follower.filter(following=author).exists()
-        )
+    def get_is_subscribed(self, obj):
+        """Проверяет, подписан ли текущий пользователь на автора."""
+        request = self.context.get("request")
+
+        if not request or not request.user.is_authenticated:
+            return False
+
+        return request.user.subscriptions.filter(subscribed_to=obj).exists()
 
 
 class ChangePasswordSerializer(serializers.Serializer):
@@ -161,13 +162,6 @@ class SubscriptionSerializer(ModelSerializer, SubscriptionMixin):
             recipes, many=True, context={"request": request}
         ).data
 
-    def get_is_subscribed(self, obj):
-        """Определяет, подписан ли текущий пользователь"""
-        request = self.context.get("request")
-        if not request or not request.user.is_authenticated:
-            return False
-        return request.user.subscriptions.filter(subscribed_to=obj).exists()
-
 
 class GetRecipeIngredientsSerializer(ModelSerializer):
     """Сериализатор получения связи рецепта и ингредиента."""
@@ -238,7 +232,7 @@ class GetRecipeSerializer(ModelSerializer):
         many=True,
         read_only=True
     )
-    author = UserSerializer(
+    author = CustomUserSerializer(
         read_only=True
     )
     ingredients = GetRecipeIngredientsSerializer(
@@ -286,16 +280,6 @@ class GetRecipeSerializer(ModelSerializer):
     def get_is_in_shopping_cart(self, obj):
         return self.check_is_favorited_or_in_shopping_list(
             obj, "shopping_lists")
-
-    def get_is_subscribed(self, obj):
-        """Определяет, подписан ли текущий пользователь на автора рецепта."""
-        request = self.context.get("request")
-
-        if not request or not request.user.is_authenticated:
-            return False
-
-        return request.user.subscriptions.filter(
-            subscribed_to=obj.author).exists()
 
 
 class RecipeSerializer(serializers.ModelSerializer):
