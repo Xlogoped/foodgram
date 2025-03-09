@@ -18,7 +18,7 @@ from recipes.models import (FavoriteRecipe, Ingredient, Recipe,
 from users.models import CustomUser, Subscribe
 from .filters import IngredientFilterBackend, RecipeFilter
 from .mixin import RecipeActionMixin
-from .utils import ShortLinkGenerator
+from .utils import generate_short_link
 from .pagination import CustomPagination
 from .permissions import IsAuthorOrReadOnly
 from .serializers import (AvatarSerializer, ChangePasswordSerializer,
@@ -214,6 +214,25 @@ class RecipeViewSet(ModelViewSet):
         if self.request.method in SAFE_METHODS:
             return GetRecipeSerializer
         return RecipeSerializer
+
+    @action(methods=['get'], url_path='get-link', detail=True)
+    def get_short_link(self, request, pk):
+        """Генерирует и возвращает короткую ссылку для рецепта."""
+        recipe = get_object_or_404(Recipe, id=pk)
+
+        if not recipe.short_link:
+            full_link, short_postfix = generate_short_link(request)
+            recipe.short_link = short_postfix
+            recipe.save()
+
+        return Response(
+            {
+                "short-link": (
+                    f"https://{request.get_host()}/s/{recipe.short_link}/"
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class RecipeFavoriteViewSet(ModelViewSet, RecipeActionMixin):

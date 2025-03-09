@@ -1,25 +1,19 @@
 import uuid
+from django.contrib.sites.shortcuts import get_current_site
+
 from recipes.models import Recipe
 
 
-class ShortLinkGenerator:
-    """
-    Класс для генерации уникальных коротких ссылок для рецептов.
-    """
+def generate_short_link(request):
+    """Генерирует уникальную короткую ссылку
+      и возвращает её (и короткий код)."""
 
-    SHORT_LINK_MAX_POSTFIX = 8
+    host = get_current_site(request)
+    base_url = f"https://{host}/s/"
 
-    @staticmethod
-    def generate_short_link(request):
-        """Генерирует уникальную короткую ссылку."""
-        host = request.get_host()
-        base_url = f'https://{host}/s'
+    while True:
+        short_postfix = uuid.uuid4().hex[:8]
+        short_link = f"{base_url}{short_postfix}/"
 
-        while True:
-            short_postfix = uuid.uuid4().hex[
-                :ShortLinkGenerator.SHORT_LINK_MAX_POSTFIX]
-            short_link = f"{base_url}/{short_postfix}"
-
-            if not Recipe.objects.filter(
-                    short_link__endswith=short_postfix).exists():
-                return short_link, short_postfix
+        if not Recipe.objects.filter(short_link=short_postfix).exists():
+            return short_link, short_postfix
