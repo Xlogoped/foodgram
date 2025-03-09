@@ -1,9 +1,7 @@
-# import uuid
-from hashlib import sha256
+import uuid
 from django.contrib.auth import update_session_auth_hash
 from django.db.models import Sum
 from django.http import HttpResponse
-from django.contrib.sites.shortcuts import get_current_site
 from django.shortcuts import redirect, get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from djoser.views import UserViewSet
@@ -219,25 +217,28 @@ class RecipeViewSet(ModelViewSet):
 
     @action(methods=['get'], url_path='get-link', detail=True)
     def get_short_link(self, request, pk):
-        """
-        Генерирует и возвращает короткую ссылку для рецепта.
-        """
+        """Генерирует и возвращает короткую ссылку для рецепта."""
         recipe = get_object_or_404(Recipe, id=pk)
+
         if not recipe.short_link:
-            recipe.short_link = self.generate_short_link(recipe.id)
+            recipe.short_link = self.generate_short_link()
             recipe.save()
+
         return Response(
-            {'short-link': recipe.short_link},
-            status=status.HTTP_200_OK
+            {
+                "short-link": (
+                    f"https://{request.get_host()}/s/{recipe.short_link}/"
+                )
+            },
+            status=status.HTTP_200_OK,
         )
 
-    def generate_short_link(self, recipe_id):
-        """
-        Генерирует уникальную короткую ссылку для рецепта.
-        """
-        host = get_current_site(self.request)
-        token = sha256(str(recipe_id).encode()).hexdigest()[:10]
-        return f'https://{host}/s/{token}/'
+    def generate_short_link(self):
+        """Генерирует уникальный короткий код для рецепта (НЕ URL)."""
+        while True:
+            short_postfix = str(uuid.uuid4()).replace('-', '')[:10]
+            if not Recipe.objects.filter(short_link=short_postfix).exists():
+                return short_postfix
 
 
 class RecipeFavoriteViewSet(ModelViewSet, RecipeActionMixin):
@@ -334,11 +335,14 @@ class RecipeShoppingCartView(APIView, RecipeActionMixin):
         return Response(data, status=status_code)
 
 
-def redirect_to_recipe_detail(request, token):
+class ShortLinkRedirectView(APIView):
     """
-    Редирект с короткой ссылки на оригинальный URL рецепта.
+    Обрабатывает короткие ссылки и перенаправляет на страницу рецепта.
     """
-    recipe = get_object_or_404(Recipe, short_link_token=token)
-    host = get_current_site(request)
-    original_url = f'https://{host}/recipes/{recipe.id}/'
-    return redirect(original_url)
+
+    def get(self, request, short_link):
+        """Перенаправляет пользователя на полную ссылку рецепта."""
+        recipe = get_object_or_404(Recipe, short_link=short_link)
+
+        full_url = f"https://{request.get_host()}/recipes/{recipe.id}/"
+        return redirect(full_url)
