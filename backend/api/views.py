@@ -1,6 +1,7 @@
 from django.contrib.auth import update_session_auth_hash
 from django.db.models import Sum
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import HttpResponse
+from django.shortcuts import redirect
 from django_filters.rest_framework import DjangoFilterBackend
 from djoser.views import UserViewSet
 from rest_framework import filters, status
@@ -339,14 +340,18 @@ class GenerateShortLinkView(APIView):
         recipe = get_object_or_404(Recipe, id=recipe_id)
 
         if not recipe.short_link:
-            full_link, short_postfix = ShortLinkGenerator.generate_short_link(
-                request)
+            full_link, short_postfix = generate_short_link(request)
             recipe.short_link = short_postfix
             recipe.save()
-        else:
-            full_link = f'https://{request.get_host()}/s/{recipe.short_link}'
 
-        return Response({"temp_link": full_link}, status=status.HTTP_200_OK)
+        return Response(
+            {
+                "short-link": (
+                    f"https://{request.get_host()}/s/{recipe.short_link}/"
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class ShortLinkRedirectView(APIView):
@@ -358,5 +363,4 @@ class ShortLinkRedirectView(APIView):
         """Перенаправляет пользователя на полную ссылку рецепта."""
         recipe = get_object_or_404(Recipe, short_link=short_link)
 
-        return HttpResponseRedirect(
-            f'https://{request.get_host()}/recipes/{recipe.id}')
+        return redirect(f"https://{request.get_host()}/recipes/{recipe.id}/")
