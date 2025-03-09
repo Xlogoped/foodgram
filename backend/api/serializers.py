@@ -72,12 +72,13 @@ class CustomUserSerializer(UserSerializer, SubscriptionMixin):
             'avatar',
         ]
 
-    def get_is_subscribed(self, obj):
-        """Определяет, подписан ли текущий пользователь"""
-        request = self.context.get("request")
-        if not request or not request.user.is_authenticated:
-            return False
-        return request.user.subscriptions.filter(subscribed_to=obj).exists()
+    def get_subscribe_status(self, author):
+        """Проверяет подписку пользователя."""
+        user = self.context.get('request').user
+        return (
+            user.is_authenticated
+            and user.follower.filter(following=author).exists()
+        )
 
 
 class ChangePasswordSerializer(serializers.Serializer):
@@ -250,6 +251,8 @@ class GetRecipeSerializer(ModelSerializer):
     is_in_shopping_cart = serializers.SerializerMethodField(
         method_name='get_is_in_shopping_cart'
     )
+    is_subscribed = serializers.SerializerMethodField(
+        method_name="get_is_subscribed")
     image = Base64ImageField()
 
     class Meta:
@@ -261,6 +264,7 @@ class GetRecipeSerializer(ModelSerializer):
             'ingredients',
             'is_favorited',
             'is_in_shopping_cart',
+            'is_subscribed',
             'name',
             'image',
             'text',
@@ -282,6 +286,16 @@ class GetRecipeSerializer(ModelSerializer):
     def get_is_in_shopping_cart(self, obj):
         return self.check_is_favorited_or_in_shopping_list(
             obj, "shopping_lists")
+
+    def get_is_subscribed(self, obj):
+        """Определяет, подписан ли текущий пользователь на автора рецепта."""
+        request = self.context.get("request")
+
+        if not request or not request.user.is_authenticated:
+            return False
+
+        return request.user.subscriptions.filter(
+            subscribed_to=obj.author).exists()
 
 
 class RecipeSerializer(serializers.ModelSerializer):
