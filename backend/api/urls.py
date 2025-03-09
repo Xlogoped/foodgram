@@ -3,7 +3,7 @@ from rest_framework import routers
 
 from .views import (CustomUserViewSet, DownloadShoppingCartView,
                     IngredientViewSet, RecipeFavoriteViewSet,
-                    RecipeShoppingCartView, GenerateShortLinkView,
+                    RecipeShoppingCartView,
                     RecipeViewSet, TagViewSet, ShortLinkRedirectView)
 
 
@@ -58,8 +58,8 @@ urlpatterns = [
         CustomUserViewSet.as_view({'post': 'change_password'}),
         name='user-change-password'
     ),
-    path("api/recipes/<int:recipe_id>/get-link/",
-         GenerateShortLinkView.as_view(), name="generate-short-link"),
+    # path("api/recipes/<int:recipe_id>/get-link/",
+    #      GenerateShortLinkView.as_view(), name="generate-short-link"),
     path("s/<str:short_link>/",
          ShortLinkRedirectView.as_view(), name="short-link-redirect"),
     path('', include(router.urls)),

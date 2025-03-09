@@ -1,3 +1,4 @@
+import uuid
 from django.contrib.auth import update_session_auth_hash
 from django.db.models import Sum
 from django.http import HttpResponse
@@ -19,7 +20,6 @@ from recipes.models import (FavoriteRecipe, Ingredient, Recipe,
 from users.models import CustomUser, Subscribe
 from .filters import IngredientFilterBackend, RecipeFilter
 from .mixin import RecipeActionMixin
-from .utils import generate_short_link
 from .pagination import CustomPagination
 from .permissions import IsAuthorOrReadOnly
 from .serializers import (AvatarSerializer, ChangePasswordSerializer,
@@ -222,18 +222,24 @@ class RecipeViewSet(ModelViewSet):
         recipe = get_object_or_404(Recipe, id=pk)
 
         if not recipe.short_link:
-            full_link, short_postfix = generate_short_link(request)
-            recipe.short_link = short_postfix
+            recipe.short_link = self.generate_short_link(request)
             recipe.save()
 
         return Response(
             {
-                "short-link": (
-                    f"https://{request.get_host()}/s/{recipe.short_link}/"
-                )
+                "short-link": recipe.short_link
             },
             status=status.HTTP_200_OK,
         )
+
+    def generate_short_link(self, request):
+        """Генерирует уникальную короткую ссылку."""
+        while True:
+            short_postfix = str(uuid.uuid4()).replace('-', '')[:8]
+            if not Recipe.objects.filter(short_link=short_postfix).exists():
+                break
+
+        return short_postfix
 
 
 class RecipeFavoriteViewSet(ModelViewSet, RecipeActionMixin):
@@ -328,30 +334,6 @@ class RecipeShoppingCartView(APIView, RecipeActionMixin):
         data, status_code = self.remove_recipe(
             request, recipe_id, ShoppingCard)
         return Response(data, status=status_code)
-
-
-class GenerateShortLinkView(APIView):
-    """
-    Генерирует короткую ссылку для рецепта.
-    """
-
-    def get(self, request, recipe_id):
-        """Создаёт короткую ссылку и возвращает её."""
-        recipe = get_object_or_404(Recipe, id=recipe_id)
-
-        if not recipe.short_link:
-            full_link, short_postfix = generate_short_link(request)
-            recipe.short_link = short_postfix
-            recipe.save()
-
-        return Response(
-            {
-                "short-link": (
-                    f"https://{request.get_host()}/s/{recipe.short_link}/"
-                )
-            },
-            status=status.HTTP_200_OK,
-        )
 
 
 class ShortLinkRedirectView(APIView):
