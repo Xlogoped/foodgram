@@ -1,14 +1,14 @@
 import uuid
+from hashlib import sha256
 from django.contrib.auth import update_session_auth_hash
 from django.db.models import Sum
 from django.http import HttpResponse
 from django.contrib.sites.shortcuts import get_current_site
-from django.shortcuts import redirect
+from django.shortcuts import redirect, get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from djoser.views import UserViewSet
 from rest_framework import filters, status
 from rest_framework.decorators import action
-from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import (AllowAny, IsAuthenticated,
                                         IsAuthenticatedOrReadOnly,
                                         SAFE_METHODS)
@@ -219,14 +219,25 @@ class RecipeViewSet(ModelViewSet):
 
     @action(methods=['get'], url_path='get-link', detail=True)
     def get_short_link(self, request, pk):
+        """
+        Генерирует и возвращает короткую ссылку для рецепта.
+        """
         recipe = get_object_or_404(Recipe, id=pk)
         if not recipe.short_link:
-            recipe.short_link = self.generate_short_link(request)
+            recipe.short_link = self.generate_short_link(recipe.id)
             recipe.save()
         return Response(
             {'short-link': recipe.short_link},
             status=status.HTTP_200_OK
         )
+
+    def generate_short_link(self, recipe_id):
+        """
+        Генерирует уникальную короткую ссылку для рецепта.
+        """
+        host = get_current_site(self.request)
+        token = sha256(str(recipe_id).encode()).hexdigest()[:10]
+        return f'https://{host}/s/{token}/'
 
 
 class RecipeFavoriteViewSet(ModelViewSet, RecipeActionMixin):
@@ -294,23 +305,6 @@ class DownloadShoppingCartView(APIView):
         response["Content-Length"] = str(len(content))
         return response
 
-    def generate_short_link(self, request):
-        """Генератор короткой ссылки."""
-        host = get_current_site(request)
-        while True:
-            URL = f'https://{host}/s/'
-            short_link = (
-                URL + str(
-                    uuid.uuid4()
-                ).replace('-', '')[:10] + '/'
-            )
-            has_short_link = Recipe.objects.filter(
-                short_link=short_link
-            ).exists()
-            if not has_short_link:
-                break
-        return short_link
-
 
 class RecipeShoppingCartView(APIView, RecipeActionMixin):
     """
@@ -340,11 +334,11 @@ class RecipeShoppingCartView(APIView, RecipeActionMixin):
         return Response(data, status=status_code)
 
 
-def redirect_to_recipe_detail(request, short_link):
-    """Редирект с короткой ссылки."""
-
+def redirect_to_recipe_detail(request, token):
+    """
+    Редирект с короткой ссылки на оригинальный URL рецепта.
+    """
+    recipe = get_object_or_404(Recipe, short_link_token=token)
     host = get_current_site(request)
-    url_short_link = f'https://{host}/s/{short_link}/'
-    recipe = get_object_or_404(Recipe, short_link=url_short_link)
     original_url = f'https://{host}/recipes/{recipe.id}/'
     return redirect(original_url)
