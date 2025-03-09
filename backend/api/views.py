@@ -1,4 +1,4 @@
-import uuid
+# import uuid
 from hashlib import sha256
 from django.contrib.auth import update_session_auth_hash
 from django.db.models import Sum
@@ -342,3 +342,4 @@ def redirect_to_recipe_detail(request, token):
     host = get_current_site(request)
     original_url = f'https://{host}/recipes/{recipe.id}/'
     return redirect(original_url)
+
