@@ -245,8 +245,6 @@ class GetRecipeSerializer(ModelSerializer):
     is_in_shopping_cart = serializers.SerializerMethodField(
         method_name='get_is_in_shopping_cart'
     )
-    is_subscribed = serializers.SerializerMethodField(
-        method_name="get_is_subscribed")
     image = Base64ImageField()
 
     class Meta:
@@ -258,7 +256,6 @@ class GetRecipeSerializer(ModelSerializer):
             'ingredients',
             'is_favorited',
             'is_in_shopping_cart',
-            'is_subscribed',
             'name',
             'image',
             'text',
