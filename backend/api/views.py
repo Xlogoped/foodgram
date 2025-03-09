@@ -346,4 +346,3 @@ class ShortLinkRedirectView(APIView):
         recipe = get_object_or_404(Recipe, short_link=short_link)
 
         return redirect(f"https://{request.get_host()}/recipes/{recipe.id}/")
-
