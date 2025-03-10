@@ -1,4 +1,5 @@
 import uuid
+
 from django.contrib.auth import update_session_auth_hash
 from django.db.models import Sum
 from django.http import HttpResponse
