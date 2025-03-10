@@ -8,7 +8,6 @@ urlpatterns = [
     path('api/auth/', include('djoser.urls.authtoken')),
     path('api/users/', include('api.urls')),
     path('api/', include('api.urls')),
-    
 ]
 
 if settings.DEBUG is False:
