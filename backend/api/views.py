@@ -227,8 +227,7 @@ class RecipeViewSet(ModelViewSet):
         return Response(
             {
                 "short-link": (
-                    f"https://{request.get_host()}/s/{recipe.short_link}/"
-                )
+                    f"https://{request.get_host()}/s/{recipe.short_link}/")
             },
             status=status.HTTP_200_OK,
         )
