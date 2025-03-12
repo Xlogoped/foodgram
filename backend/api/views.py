@@ -346,3 +346,4 @@ class ShortLinkRedirectView(APIView):
 
         full_url = f"https://{request.get_host()}/recipes/{recipe.id}/"
         return redirect(full_url)
+    
